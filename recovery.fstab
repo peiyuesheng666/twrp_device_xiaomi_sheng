@@ -10,13 +10,16 @@ system_dlkm /system_dlkm erofs ro wait,logical,slotselect
 mi_ext /mi_ext erofs ro wait,logical,slotselect,nofail
 /dev/block/by-name/metadata /metadata f2fs noatime,nosuid,nodev,discard wait,check,formattable
 /dev/block/by-name/userdata /data f2fs noatime,nosuid,nodev,discard,reserve_root=32768,resgid=1065,fsync_mode=nobarrier,inlinecrypt,gc_merge latemount,wait,check,formattable,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized+wrappedkey_v0,keydirectory=/metadata/vold/metadata_encryption,metadata_encryption=aes-256-xts:wrappedkey_v0,quota,reservedsize=128M
-/dev/block/by-name/boot /boot emmc defaults slotselect,flashimg=1
-/dev/block/by-name/init_boot /init_boot emmc defaults slotselect,flashimg=1
-/dev/block/by-name/vendor_boot /vendor_boot emmc defaults slotselect,flashimg=1
-/dev/block/by-name/recovery /recovery emmc defaults slotselect,flashimg=1
-/dev/block/by-name/dtbo /dtbo emmc defaults slotselect,flashimg=1
-/dev/block/by-name/vbmeta /vbmeta emmc defaults slotselect,flashimg=1
-/dev/block/by-name/vbmeta_system /vbmeta_system emmc defaults slotselect,flashimg=1
+/dev/block/by-name/boot /boot emmc defaults slotselect,flashimg=1,wipeingui=1,canbewiped=1,display=boot
+/dev/block/by-name/init_boot /init_boot emmc defaults slotselect,flashimg=1,wipeingui=1,canbewiped=1,display=init_boot
+/dev/block/by-name/vendor_boot /vendor_boot emmc defaults slotselect,flashimg=1,wipeingui=1,canbewiped=1,display=vendor_boot
+/dev/block/by-name/recovery /recovery emmc defaults slotselect,flashimg=1,wipeingui=1,canbewiped=1,display=recovery
+/dev/block/by-name/dtbo /dtbo emmc defaults slotselect,flashimg=1,wipeingui=1,canbewiped=1,display=dtbo
+/dev/block/by-name/vbmeta /vbmeta emmc defaults slotselect,flashimg=1,wipeingui=1,canbewiped=1,display=vbmeta
+/dev/block/by-name/vbmeta_system /vbmeta_system emmc defaults slotselect,flashimg=1,wipeingui=1,canbewiped=1,display=vbmeta_system
 /dev/block/by-name/misc /misc emmc defaults defaults
-/dev/block/by-name/persist /persist ext4 ro,nosuid,nodev,noatime wait
+/dev/block/by-name/persist /persist ext4 ro,nosuid,nodev,noatime wait,flashimg=0,wipeingui=0,canbewiped=0,backup=0
 /dev/block/by-name/rescue /cache ext4 nosuid,nodev,noatime wait
+
+# Mount-only firmware; never offer calibration/firmware storage for wiping.
+/dev/block/by-name/modem /firmware vfat ro,nosuid,nodev,noatime wait,slotselect,flashimg=0,wipeingui=0,canbewiped=0,backup=0

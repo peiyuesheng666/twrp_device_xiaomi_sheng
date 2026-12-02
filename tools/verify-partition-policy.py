@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Compile actual frontend menu branches and wipe guards with mock block I/O."""
+import argparse
+import json
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+def body(text, offset):
+    start = text.index('{', offset)
+    depth = 1
+    end = start + 1
+    while depth:
+        depth += (text[end] == '{') - (text[end] == '}')
+        end += 1
+    return text[start:end]
+
+def verify(source, tree):
+    recovery = source/'bootable/recovery'
+    manager = (recovery/'partitionmanager.cpp').read_text()
+    lists = manager[manager.index('void TWPartitionManager::Get_Partition_List'):]
+    branches = []
+    names = []
+    for name in ['mount', 'part_option', 'wipe', 'flashimg']:
+        token = 'if (ListType == "'+name+'")'
+        if token not in lists:
+            continue
+        block = body(lists, lists.index(token))
+        if name == 'flashimg':
+            offset = block.index('for (iter =')
+            block = '{\n' + block[offset:block.index('{', offset)] + body(block, offset) + '\n}'
+        branches.append('if (ListType == "'+name+'") '+block)
+        names.append(name)
+    partition = (recovery/'partition.cpp').read_text()
+    wipe = partition[partition.index('bool TWPartition::Wipe(string New_File_System) {'):]
+    guard = wipe[:wipe.index('\n\tbool wiped =')] + '\n return true;\n}'
+    flash = partition[partition.index('bool TWPartition::Flash_Image('):]
+    flash_guard = flash[:flash.index('\n\tstring Restore_File_System')] + '\n (void)part_settings; return true;\n}'
+    fstab = (tree/'recovery.fstab').read_text()
+    assert '/persist ext4 ro,' in fstab
+    persist = next(line for line in fstab.splitlines() if ' /persist ' in line)
+    assert all(flag in persist for flag in ['canbewiped=0','wipeingui=0','flashimg=0'])
+    firmware = next(line for line in fstab.splitlines() if ' /firmware ' in line)
+    assert 'slotselect' in firmware and 'ro,' in firmware
+    assert 'superPartition->Wipe_During_Factory_Reset = false;' in manager
+    raw_entries = [line for line in fstab.splitlines() if 'slotselect,flashimg=1' in line]
+    assert len(raw_entries) == 7
+    assert all('wipeingui=1,canbewiped=1' in line for line in raw_entries)
+    cpp = r'''
+#include <cassert>
+#include <map>
+#include <string>
+#include <vector>
+using namespace std;
+int discards=0, unmounts=0;
+bool discard_ok=true, unmount_ok=true;
+void gui_err(const char*) {}
+string gui_parse_text(const char* text) { return text; }
+struct Msg { explicit Msg(const char*) {} Msg& operator()(const string&) { return *this; } };
+void gui_msg(const Msg&) {}
+struct PartitionList { string Display_Name, Mount_Point; int selected=0; };
+struct PartitionSettings {};
+struct TWPartition {
+ string Mount_Point, Display_Name, Backup_Display_Name, Backup_Path, Storage_Name;
+ string Current_File_System="emmc", Actual_Block_Device="mock";
+ bool Can_Be_Mounted=false, Wipe_Available_in_GUI=false, Is_SubPartition=false;
+ bool Is_Present=true, Has_Android_Secure=false, Has_Data_Media=false;
+ bool Can_Flash_Img=false, Can_Be_Wiped=false;
+ bool still_mounted=false;
+ bool Is_Mounted() { return still_mounted; }
+ bool UnMount(bool) { ++unmounts; return unmount_ok; }
+ void Find_Actual_Block_Device() {}
+ bool BlkDiscard() { ++discards; return discard_ok; }
+ bool Wipe(string New_File_System);
+ bool Flash_Image(PartitionSettings* part_settings);
+};
+struct MockManager {
+ map<string,TWPartition*> items;
+ TWPartition* Find_Partition_By_Path(const string& path) {
+  auto it=items.find(path); return it==items.end()?nullptr:it->second;
+ }
+} PartitionManager;
+vector<TWPartition*> Partitions;
+void get_list(string ListType, vector<PartitionList>* Partition_List) {
+ vector<TWPartition*>::iterator iter;
+'''+ '\nelse '.join(branches) + '\n}\n' + guard + '\n' + flash_guard + r'''
+int main() {
+ vector<TWPartition> raw(8);
+ const char* paths[]={"/boot","/init_boot","/vendor_boot","/recovery","/dtbo","/vbmeta","/vbmeta_system","/super"};
+ for (int i=0;i<8;++i) {
+  auto& p=raw[i]; p.Mount_Point=paths[i]; p.Backup_Path=paths[i];
+  p.Display_Name=string(paths[i]).substr(1); p.Backup_Display_Name=p.Display_Name;
+  p.Can_Flash_Img=p.Can_Be_Wiped=p.Wipe_Available_in_GUI=true;
+  Partitions.push_back(&p);
+ }
+ TWPartition persist, firmware, logical;
+ persist.Mount_Point=persist.Backup_Path="/persist";
+ persist.Can_Be_Mounted=true;
+ firmware.Mount_Point=firmware.Backup_Path="/firmware";
+ firmware.Can_Be_Mounted=true;
+ logical.Mount_Point=logical.Backup_Path="/system"; logical.Can_Be_Mounted=true;
+ Partitions.push_back(&persist); Partitions.push_back(&firmware); Partitions.push_back(&logical);
+ for (const char* name : {"wipe","flashimg","part_option"}) {
+  vector<PartitionList> list; get_list(name,&list);
+  if (list.empty()) continue;
+  map<string,bool> found;
+  for (auto& p:list) found[p.Mount_Point]=true;
+  for (auto path:paths) assert(found.count(path));
+  assert(!found.count("/persist")); assert(!found.count("/firmware"));
+ }
+ vector<PartitionList> mounts; get_list("mount",&mounts);
+ assert(mounts.size()==3);
+ raw[0].Is_Present=false;
+ for (const char* name : {"wipe","flashimg","part_option"}) {
+  vector<PartitionList> list; get_list(name,&list);
+  for (auto& p:list) assert(p.Mount_Point!="/boot");
+ }
+ assert(!persist.Wipe("ext4")); assert(discards==0);
+ assert(!persist.Flash_Image(nullptr)); assert(raw[0].Flash_Image(nullptr));
+ assert(!raw[0].Wipe("emmc")); assert(discards==0);
+ raw[0].Is_Present=true;
+ assert(!raw[0].Wipe("ext4")); assert(discards==0);
+ unmount_ok=false; assert(!raw[0].Wipe("emmc")); assert(discards==0);
+ unmount_ok=true; assert(raw[0].Wipe("emmc")); assert(discards==1);
+ discard_ok=false; assert(!raw[0].Wipe("emmc")); assert(discards==2);
+ discard_ok=true; PartitionManager.items["/system"]=&logical;
+ unmount_ok=false; assert(!raw[7].Wipe("emmc")); assert(discards==2);
+ unmount_ok=true; logical.still_mounted=true;
+ assert(!raw[7].Wipe("emmc")); assert(discards==2);
+ logical.still_mounted=false; assert(raw[7].Wipe("emmc")); assert(discards==3);
+}
+'''
+    with tempfile.TemporaryDirectory(prefix='sheng-policy-') as folder:
+        path = Path(folder)
+        (path/'test.cpp').write_text(cpp)
+        subprocess.run(['g++','-std=c++17','-Wall','-Wextra','-Werror',
+            '-DSHENG_PARTITION_POLICY',str(path/'test.cpp'),'-o',str(path/'test')],check=True)
+        subprocess.run([str(path/'test')],check=True)
+    return {'frontend':source.name,'actual_menu_branches_compiled':names,
+        'actual_wipe_guard_compiled':True,'menu_consistency':True,
+        'persist_wipe_and_flash_rejected':True,'raw_format_rejected':True,
+        'absent_and_unmount_failure_rejected':True,'discard_error_propagated':True,
+        'super_volumes_unmounted':True,'physical_partition_io':False}
+
+if __name__ == '__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--source',required=True,type=Path)
+    parser.add_argument('--tree',type=Path,default=Path(__file__).resolve().parent.parent)
+    args=parser.parse_args()
+    print(json.dumps(verify(args.source,args.tree),indent=2))

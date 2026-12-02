@@ -1,0 +1,43 @@
+# sheng partition menus
+
+TWRP and OrangeFox expose the same raw image targets in image flashing and
+manual wipe/partition management: `boot`, `init_boot`, `vendor_boot`, `recovery`,
+`dtbo`, `vbmeta`, `vbmeta_system`, and `super`. OrangeFox uses its native
+`part_option` list; TWRP uses the native advanced-wipe partition tools.
+Existing Data, Cache, Dalvik and internal-storage choices remain available.
+Raw targets use their exact partition identifiers in all these lists.
+
+`persist` remains read-only and mountable. It is excluded from image flashing,
+manual wipe and partition tools. Both the fstab capabilities and the actual
+wipe/image-flash methods enforce this restriction. This protects Recovery's
+own operations; arbitrary shell commands or third-party installers are outside
+this menu policy.
+
+The mount menu retains the logical filesystems from the stock 303 fstab,
+metadata, Data, Cache and persist, and adds read-only `firmware` from the active
+slot's `modem` partition. Raw image partitions cannot be mounted as filesystems.
+
+Raw image wipes use the frontend's block-discard implementation instead of
+filesystem formatting or rm-rf. Attempts to reformat a raw target are rejected.
+Before discarding super, all listed logical filesystems must unmount
+successfully; failure stops the operation. The native confirmation flow still
+applies. These targets are not added to factory-reset defaults.
+
+## Build and verification
+
+Run `bash device/xiaomi/sheng/tools/build.sh <source-root>` in an Android 12.1
+recovery checkout. This applies the common platform fixes and the sheng-only
+partition patch, then generates the selected frontend's theme. Partition
+changes compile only when `TARGET_DEVICE` is `sheng`.
+
+The build script temporarily limits vendorsetup hooks to sheng so unrelated
+device trees cannot export another device's Fox settings or apply other
+hardware patches. It removes its temporary allowlist after envsetup.
+
+Run `python3 device/xiaomi/sheng/tools/verify-partition-policy.py --source
+<source-root>`. The test compiles the actual frontend menu branches and the
+actual wipe/flash protection code with simulated block I/O. It checks menu
+consistency, persist rejection, absent-device handling, raw-format rejection,
+unmount failures, discard failures, and super unmount ordering. It does not
+write to physical partitions. A physical-device boot and GUI check is still
+required for newly built images.

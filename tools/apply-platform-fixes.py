@@ -94,16 +94,19 @@ LOCAL_ADDITIONAL_DEPENDENCIES += $(TARGET_OUT_SHARED_LIBRARIES)/libminuitwrp.so
             updates[installer]=change(updates[installer], '\t\t\t'+marker,
                 '\t\t\tif (ret_val == INSTALL_SUCCESS)\n\t\t\t\t'+marker)
     manager = recovery/'partitionmanager.cpp'
-    updates[manager] = change(manager.read_text(),
-        '''\t\t\tif ((*iter)->Can_Flash_Img && (*iter)->Is_Present) {
+    if '// Show exact partition identifiers in the image target picker.' not in manager.read_text():
+        updates[manager] = change(manager.read_text(),
+            '''\t\t\tif ((*iter)->Can_Flash_Img && (*iter)->Is_Present) {
 \t\t\t\tstruct PartitionList part;
 \t\t\t\tpart.Display_Name = (*iter)->Backup_Display_Name;''',
-        '''\t\t\tif ((*iter)->Can_Flash_Img && (*iter)->Is_Present) {
+            '''\t\t\tif ((*iter)->Can_Flash_Img && (*iter)->Is_Present) {
 \t\t\t\tstruct PartitionList part;
 \t\t\t\t// Show exact partition identifiers in the image target picker.
 \t\t\t\tpart.Display_Name = (*iter)->Mount_Point.substr(1);
 \t\t\t\tfor (char& letter : part.Display_Name)
 \t\t\t\t\tif (letter >= 'A' && letter <= 'Z') letter += 'a' - 'A';''')
+    else:
+        updates[manager] = manager.read_text()
     # Android 12.1 vendor/twrp does not export this flag to the Soong GUI module.
     vendor = a.source/'vendor/twrp'
     if (vendor/'build/soong/Android.bp').is_file():

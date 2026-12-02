@@ -22,9 +22,20 @@ export OUT_DIR="${OUT_DIR:-out-sheng-standalone-$flavor}"
 export ALLOW_MISSING_DEPENDENCIES=true
 unset FOX_MAINTAINER_PATCH_VERSION
 python3 "$tree_root/tools/apply-platform-fixes.py" --source "$PWD"
+python3 "$tree_root/tools/apply-partition-policy.py" --source "$PWD"
 python3 "$tree_root/tools/prepare-device-tools.py" --source "$PWD"
+# Limit envsetup hooks to this device when other device trees are present.
+allowed_hook="$PWD/device/xiaomi/allowed-vendorsetup_sh-files"
+if [[ -e "$allowed_hook" ]]; then
+    echo "A vendorsetup allowlist already exists: $allowed_hook" >&2
+    exit 1
+fi
+printf '%s\n' device/xiaomi/sheng/vendorsetup.sh > "$allowed_hook"
+trap 'rm -f -- "$allowed_hook"' EXIT
 set +e
 source build/envsetup.sh
 set -e
+rm -f -- "$allowed_hook"
+trap - EXIT
 lunch twrp_sheng-eng
 mka -j"${JOBS:-8}" recoveryimage

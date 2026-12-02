@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Audit the built sheng boot image without touching a device."""
+import argparse
+import hashlib
+import json
+import struct
+import subprocess
+from pathlib import Path
+
+def cpio_files(data):
+    files = {}
+    offset = 0
+    while offset + 110 <= len(data):
+        h = data[offset:offset+110]
+        assert h[:6] in (b'070701', b'070702'), offset
+        values = [int(h[6+i*8:14+i*8],16) for i in range(13)]
+        size,namesize = values[6], values[11]
+        offset += 110
+        name = data[offset:offset+namesize-1].decode().removeprefix('./')
+        offset = (offset+namesize+3)&~3
+        value = data[offset:offset+size]
+        offset = (offset+size+3)&~3
+        if name == 'TRAILER!!!':
+            return files
+        assert not name.startswith('/') and '..' not in Path(name).parts
+        files[name] = value
+    raise RuntimeError('Missing cpio trailer')
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument('image',type=Path)
+    p.add_argument('--tree',type=Path,required=True)
+    p.add_argument('--report',type=Path,required=True)
+    a=p.parse_args()
+    data=a.image.read_bytes()
+    assert data[:8]==b'ANDROID!'
+    kernel_size=struct.unpack_from('<I',data,8)[0]
+    ramdisk_size=struct.unpack_from('<I',data,16)[0]
+    page=struct.unpack_from('<I',data,36)[0]
+    version=struct.unpack_from('<I',data,40)[0]
+    assert page==4096 and version==2
+    assert len(data)<=104857600
+    kernel=data[page:page+kernel_size]
+    expected=(a.tree/'prebuilt/stock303/Image.gz').read_bytes()
+    assert kernel==expected, 'Kernel differs from stock303 payload'
+    ramdisk_start=page+((kernel_size+page-1)//page)*page
+    ramdisk=data[ramdisk_start:ramdisk_start+ramdisk_size]
+    decoded=subprocess.check_output(['zstd','-d','-q','-c'],input=ramdisk)
+    files=cpio_files(decoded)
+    fstab=files['etc/recovery.fstab'].decode()
+    assert fstab== (a.tree/'recovery.fstab').read_text()
+    assert 'wait,slotselect,flashimg=0,wipeingui=0,canbewiped=0,backup=0' in fstab
+    binaries=[v for k,v in files.items() if k.endswith('/recovery') and v.startswith(b'\x7fELF')]
+    assert binaries, 'Recovery ELF missing'
+    binary=binaries[0]
+    for message in [b'persist is protected from wiping',b'persist is protected from image flashing',
+                    b'Raw image partitions cannot be reformatted']:
+        assert message in binary, message
+    assert not any('PBAM00' in name or 'a5-stock' in name for name in files)
+    for path in ['init.recovery.sheng303.rc','init.recovery.sheng303.crypto.rc','init.recovery.usb.rc']:
+        assert path in files
+    assert b'# PBAM00 Android 12 USB ownership' not in files['init.rc']
+    report={'image':a.image.name,'size_bytes':len(data),'sha256':hashlib.sha256(data).hexdigest(),
+        'header_version':version,'pagesize':page,'kernel_matches_stock303':True,
+        'ramdisk_compression':'zstd','ramdisk_entries':len(files),'fstab_matches_source':True,
+        'partition_protection_compiled':True,'other_device_payload_absent':True,
+        'device_boot_tested':False}
+    a.report.write_text(json.dumps(report,indent=2)+'\n')
+    print(json.dumps(report,indent=2))
+
+if __name__=='__main__':
+    main()
