@@ -33,6 +33,12 @@ def main():
         '\tsuperPartition->Wipe_Available_in_GUI = true;\n'
         '\tsuperPartition->Wipe_During_Factory_Reset = false;\n'
         '#endif')
+    text = insert(text, 'int max_display_size = 3; // total of 4 items since we start at 0',
+        '#ifdef SHENG_PARTITION_POLICY\n'
+        '\tint max_display_size = list_size - 1; // show every actual sheng logical partition\n'
+        '#else\n'
+        '\tint max_display_size = 3; // total of 4 items since we start at 0\n'
+        '#endif')
     # Both frontends use this predicate for their wipe and partition tools lists.
     text = text.replace('if ((*iter)->Wipe_Available_in_GUI && !(*iter)->Is_SubPartition)',
         'if ((*iter)->Wipe_Available_in_GUI && !(*iter)->Is_SubPartition\n'

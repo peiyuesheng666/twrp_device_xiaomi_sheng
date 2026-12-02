@@ -94,19 +94,37 @@ LOCAL_ADDITIONAL_DEPENDENCIES += $(TARGET_OUT_SHARED_LIBRARIES)/libminuitwrp.so
             updates[installer]=change(updates[installer], '\t\t\t'+marker,
                 '\t\t\tif (ret_val == INSTALL_SUCCESS)\n\t\t\t\t'+marker)
     manager = recovery/'partitionmanager.cpp'
-    if '// Show exact partition identifiers in the image target picker.' not in manager.read_text():
-        updates[manager] = change(manager.read_text(),
-            '''\t\t\tif ((*iter)->Can_Flash_Img && (*iter)->Is_Present) {
-\t\t\t\tstruct PartitionList part;
-\t\t\t\tpart.Display_Name = (*iter)->Backup_Display_Name;''',
-            '''\t\t\tif ((*iter)->Can_Flash_Img && (*iter)->Is_Present) {
-\t\t\t\tstruct PartitionList part;
-\t\t\t\t// Show exact partition identifiers in the image target picker.
-\t\t\t\tpart.Display_Name = (*iter)->Mount_Point.substr(1);
-\t\t\t\tfor (char& letter : part.Display_Name)
-\t\t\t\t\tif (letter >= 'A' && letter <= 'Z') letter += 'a' - 'A';''')
-    else:
-        updates[manager] = manager.read_text()
+    manager_text = manager.read_text()
+    complete_super_marker = '// Preserve the complete Super label; other raw targets show exact names.'
+    if complete_super_marker not in manager_text:
+        flash_start = manager_text.index('ListType == "flashimg"')
+        old_marker = '// Show exact partition identifiers in the image target picker.'
+        old_pos = manager_text.find(old_marker, flash_start)
+        if old_pos >= 0:
+            line_start = manager_text.rfind('\n', 0, old_pos) + 1
+            loop_line = manager_text.index("if (letter >= 'A' && letter <= 'Z') letter += 'a' - 'A';", old_pos)
+            line_end = manager_text.index('\n', loop_line)
+            manager_text = manager_text[:line_start] + '''\t\t\t\t// Preserve the complete Super label; other raw targets show exact names.
+\t\t\t\tif ((*iter)->Mount_Point == "/super") {
+\t\t\t\t\tpart.Display_Name = (*iter)->Backup_Display_Name;
+\t\t\t\t} else {
+\t\t\t\t\tpart.Display_Name = (*iter)->Mount_Point.substr(1);
+\t\t\t\t\tfor (char& letter : part.Display_Name)
+\t\t\t\t\t\tif (letter >= 'A' && letter <= 'Z') letter += 'a' - 'A';
+\t\t\t\t}''' + manager_text[line_end:]
+        else:
+            backup_name = 'part.Display_Name = (*iter)->Backup_Display_Name;'
+            label_pos = manager_text.index(backup_name, flash_start) + len(backup_name)
+            manager_text = manager_text[:label_pos] + '''
+#ifdef SHENG_PARTITION_POLICY
+\t\t\t\t// Keep the full logical-volume list for Super in this picker.
+\t\t\t\tif ((*iter)->Mount_Point != "/super") {
+\t\t\t\t\tpart.Display_Name = (*iter)->Mount_Point.substr(1);
+\t\t\t\t\tfor (char& letter : part.Display_Name)
+\t\t\t\t\t\tif (letter >= 'A' && letter <= 'Z') letter += 'a' - 'A';
+\t\t\t\t}
+#endif''' + manager_text[label_pos:]
+    updates[manager] = manager_text
     # Android 12.1 vendor/twrp does not export this flag to the Soong GUI module.
     vendor = a.source/'vendor/twrp'
     if (vendor/'build/soong/Android.bp').is_file():

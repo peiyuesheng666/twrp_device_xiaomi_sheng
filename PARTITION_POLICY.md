@@ -13,9 +13,14 @@ wipe/image-flash methods enforce this restriction. This protects Recovery's
 own operations; arbitrary shell commands or third-party installers are outside
 this menu policy.
 
-The mount menu retains the logical filesystems from the stock 303 fstab,
-metadata, Data, Cache and persist, and adds read-only `firmware` from the active
-slot's `modem` partition. Raw image partitions cannot be mounted as filesystems.
+The mount menu retains the logical filesystems from the official 303 fstab,
+metadata, Data, Cache and persist, and adds read-only firmware from the active
+slot's modem partition. Raw image partitions cannot be mounted as filesystems.
+
+The backup picker explicitly enables the eight real mountable logical
+filesystems: system, system_ext, product, mi_ext, odm, vendor, system_dlkm and
+vendor_dlkm. Persist and firmware remain excluded from backup and restore. The
+Backup and image-flash selectors show all eight names inside the Super label.
 
 Raw image wipes use the frontend's block-discard implementation instead of
 filesystem formatting or rm-rf. Attempts to reformat a raw target are rejected.
@@ -35,9 +40,10 @@ device trees cannot export another device's Fox settings or apply other
 hardware patches. It removes its temporary allowlist after envsetup.
 
 Run `python3 device/xiaomi/sheng/tools/verify-partition-policy.py --source
-<source-root>`. The test compiles the actual frontend menu branches and the
-actual wipe/flash protection code with simulated block I/O. It checks menu
-consistency, persist rejection, absent-device handling, raw-format rejection,
-unmount failures, discard failures, and super unmount ordering. It does not
+<source-root>`. The test compiles the actual frontend mount, backup, image-flash and partition
+menu branches plus wipe/flash protection with simulated block I/O. It checks all
+eight logical backup entries, complete Super labels, menu consistency, persist
+rejection, absent-device handling, raw-format rejection, unmount failures,
+discard failures, and super unmount ordering. It does not
 write to physical partitions. A physical-device boot and GUI check is still
 required for newly built images.

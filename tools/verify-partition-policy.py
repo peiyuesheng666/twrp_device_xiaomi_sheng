@@ -22,7 +22,7 @@ def verify(source, tree):
     lists = manager[manager.index('void TWPartitionManager::Get_Partition_List'):]
     branches = []
     names = []
-    for name in ['mount', 'part_option', 'wipe', 'flashimg']:
+    for name in ['mount', 'backup', 'part_option', 'wipe', 'flashimg']:
         token = 'if (ListType == "'+name+'")'
         if token not in lists:
             continue
@@ -47,8 +47,26 @@ def verify(source, tree):
     raw_entries = [line for line in fstab.splitlines() if 'slotselect,flashimg=1' in line]
     assert len(raw_entries) == 7
     assert all('wipeingui=1,canbewiped=1' in line for line in raw_entries)
+    logical_names = ['system', 'system_ext', 'product', 'mi_ext', 'odm', 'vendor',
+                     'system_dlkm', 'vendor_dlkm']
+    logical_entries = {line.split()[0]: line for line in fstab.splitlines()
+                       if len(line.split()) >= 5 and line.split()[0] in logical_names}
+    assert set(logical_entries) == set(logical_names)
+    assert all('backup=1' in logical_entries[name].split()[-1].split(',')
+               for name in logical_names)
+    assert 'max_display_size = list_size - 1;' in manager
+    assert ('if ((*iter)->Mount_Point != "/super")' in manager
+            or 'if ((*iter)->Mount_Point == "/super")' in manager)
+    super_start = manager.index('superPartition->Backup_Display_Name = "Super (";')
+    super_end_marker = 'superPartition->Backup_Display_Name += ")";'
+    super_end = manager.index(super_end_marker, super_start) + len(super_end_marker)
+    super_label_code = manager[super_start:super_end]
+    super_parts = [line.split()[0] for line in fstab.splitlines()
+                   if len(line.split()) >= 5 and line.split()[0] in logical_names]
+    expected_super_label = 'Super (' + ' '.join(super_parts) + ')'
     cpp = r'''
 #include <cassert>
+#include <cstdio>
 #include <map>
 #include <string>
 #include <vector>
@@ -62,9 +80,11 @@ void gui_msg(const Msg&) {}
 struct PartitionList { string Display_Name, Mount_Point; int selected=0; };
 struct PartitionSettings {};
 struct TWPartition {
- string Mount_Point, Display_Name, Backup_Display_Name, Backup_Path, Storage_Name;
+ string Mount_Point, Display_Name, Backup_Display_Name, Backup_Path, Storage_Name, SubPartition_Of;
  string Current_File_System="emmc", Actual_Block_Device="mock";
- bool Can_Be_Mounted=false, Wipe_Available_in_GUI=false, Is_SubPartition=false;
+ unsigned long long Backup_Size=1048576;
+ bool Can_Be_Mounted=false, Can_Be_Backed_Up=false, Wipe_Available_in_GUI=false;
+ bool Is_SubPartition=false, Has_SubPartition=false;
  bool Is_Present=true, Has_Android_Secure=false, Has_Data_Media=false;
  bool Can_Flash_Img=false, Can_Be_Wiped=false;
  bool still_mounted=false;
@@ -82,25 +102,42 @@ struct MockManager {
  }
 } PartitionManager;
 vector<TWPartition*> Partitions;
+vector<string> Super_Partition_List;
+string build_super_label() {
+ TWPartition storage;
+ TWPartition* superPartition=&storage;
+'''+super_label_code+r'''
+ return storage.Backup_Display_Name;
+}
 void get_list(string ListType, vector<PartitionList>* Partition_List) {
  vector<TWPartition*>::iterator iter;
 '''+ '\nelse '.join(branches) + '\n}\n' + guard + '\n' + flash_guard + r'''
 int main() {
+ SUPER_NAMES_INIT
+ assert(build_super_label()==SUPER_EXPECTED);
  vector<TWPartition> raw(8);
  const char* paths[]={"/boot","/init_boot","/vendor_boot","/recovery","/dtbo","/vbmeta","/vbmeta_system","/super"};
  for (int i=0;i<8;++i) {
   auto& p=raw[i]; p.Mount_Point=paths[i]; p.Backup_Path=paths[i];
   p.Display_Name=string(paths[i]).substr(1); p.Backup_Display_Name=p.Display_Name;
   p.Can_Flash_Img=p.Can_Be_Wiped=p.Wipe_Available_in_GUI=true;
+  if (i==7) { p.Can_Be_Backed_Up=true; p.Backup_Display_Name=build_super_label(); }
   Partitions.push_back(&p);
  }
- TWPartition persist, firmware, logical;
+ TWPartition persist, firmware;
+ vector<TWPartition> logicals(8);
+ const char* logical_paths[]={"/system","/system_ext","/product","/mi_ext","/odm","/vendor","/system_dlkm","/vendor_dlkm"};
+ for (int i=0;i<8;++i) {
+  auto& p=logicals[i]; p.Mount_Point=p.Backup_Path=logical_paths[i];
+  p.Display_Name=p.Backup_Display_Name=logical_paths[i]+1;
+  p.Can_Be_Mounted=p.Can_Be_Backed_Up=true;
+  Partitions.push_back(&p);
+ }
  persist.Mount_Point=persist.Backup_Path="/persist";
  persist.Can_Be_Mounted=true;
  firmware.Mount_Point=firmware.Backup_Path="/firmware";
  firmware.Can_Be_Mounted=true;
- logical.Mount_Point=logical.Backup_Path="/system"; logical.Can_Be_Mounted=true;
- Partitions.push_back(&persist); Partitions.push_back(&firmware); Partitions.push_back(&logical);
+ Partitions.push_back(&persist); Partitions.push_back(&firmware);
  for (const char* name : {"wipe","flashimg","part_option"}) {
   vector<PartitionList> list; get_list(name,&list);
   if (list.empty()) continue;
@@ -110,7 +147,15 @@ int main() {
   assert(!found.count("/persist")); assert(!found.count("/firmware"));
  }
  vector<PartitionList> mounts; get_list("mount",&mounts);
- assert(mounts.size()==3);
+ assert(mounts.size()==10);
+ vector<PartitionList> backups; get_list("backup",&backups);
+ map<string,string> backed;
+ for (auto& p:backups) backed[p.Mount_Point]=p.Display_Name;
+ for (auto path:logical_paths) assert(backed.count(path));
+ assert(!backed.count("/persist") && !backed.count("/firmware"));
+ assert(backed.count("/super") && backed["/super"].rfind(SUPER_EXPECTED,0)==0);
+ vector<PartitionList> images; get_list("flashimg",&images);
+ for (auto& p:images) if (p.Mount_Point=="/super") assert(p.Display_Name==SUPER_EXPECTED);
  raw[0].Is_Present=false;
  for (const char* name : {"wipe","flashimg","part_option"}) {
   vector<PartitionList> list; get_list(name,&list);
@@ -124,13 +169,16 @@ int main() {
  unmount_ok=false; assert(!raw[0].Wipe("emmc")); assert(discards==0);
  unmount_ok=true; assert(raw[0].Wipe("emmc")); assert(discards==1);
  discard_ok=false; assert(!raw[0].Wipe("emmc")); assert(discards==2);
- discard_ok=true; PartitionManager.items["/system"]=&logical;
+ discard_ok=true; PartitionManager.items["/system"]=&logicals[0];
  unmount_ok=false; assert(!raw[7].Wipe("emmc")); assert(discards==2);
- unmount_ok=true; logical.still_mounted=true;
+ unmount_ok=true; logicals[0].still_mounted=true;
  assert(!raw[7].Wipe("emmc")); assert(discards==2);
- logical.still_mounted=false; assert(raw[7].Wipe("emmc")); assert(discards==3);
+ logicals[0].still_mounted=false; assert(raw[7].Wipe("emmc")); assert(discards==3);
 }
 '''
+    super_names_init='Super_Partition_List = {'+', '.join(json.dumps(x) for x in super_parts)+'};'
+    cpp=cpp.replace('SUPER_NAMES_INIT', super_names_init)
+    cpp=cpp.replace('SUPER_EXPECTED', json.dumps(expected_super_label))
     with tempfile.TemporaryDirectory(prefix='sheng-policy-') as folder:
         path = Path(folder)
         (path/'test.cpp').write_text(cpp)
@@ -139,6 +187,8 @@ int main() {
         subprocess.run([str(path/'test')],check=True)
     return {'frontend':source.name,'actual_menu_branches_compiled':names,
         'actual_wipe_guard_compiled':True,'menu_consistency':True,
+        'eight_mountable_logical_partitions_backupable':True,
+        'full_super_label_in_backup_and_image_picker':True,
         'persist_wipe_and_flash_rejected':True,'raw_format_rejected':True,
         'absent_and_unmount_failure_rejected':True,'discard_error_propagated':True,
         'super_volumes_unmounted':True,'physical_partition_io':False}
