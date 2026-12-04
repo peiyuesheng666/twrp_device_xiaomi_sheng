@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Device configfs setup. The frontend's core init handles ADB/sideload/fastboot.
+# Device configfs setup. All modes use the same guarded binding helper.
 on early-init
     # Core init defaults this to 0 in its earlier early-init action. Override it
     # before fs, so core creates ffs.adb/ffs.fastboot before mounting FunctionFS.
@@ -38,4 +38,26 @@ on property:sys.usb.config=mtp,adb && property:sys.usb.configfs=1
 
 on property:sys.usb.ffs.ready=1 && property:sys.usb.ffs.mtp.ready=1 && property:sys.usb.config=mtp,adb && property:sys.usb.configfs=1
     exec_background u:r:recovery:s0 root root -- /system/bin/sh /system/bin/sheng303-usb-mtp
+
+on boot
+    start sheng303-usb-role
+
+on property:sys.sheng.usb.role=device && property:sys.usb.ffs.ready=1 && property:sys.usb.ffs.mtp.ready=1 && property:sys.usb.config=mtp,adb && property:sys.usb.configfs=1
+    exec_background u:r:recovery:s0 root root -- /system/bin/sh /system/bin/sheng303-usb-mtp
+
+on property:sys.sheng.usb.role=device && property:sys.usb.ffs.ready=1 && property:sys.usb.config=adb && property:sys.usb.configfs=1
+    exec_background u:r:recovery:s0 root root -- /system/bin/sh /system/bin/sheng303-usb-mtp
+
+on property:sys.sheng.usb.role=device && property:sys.usb.ffs.ready=1 && property:sys.usb.config=sideload && property:sys.usb.configfs=1
+    exec_background u:r:recovery:s0 root root -- /system/bin/sh /system/bin/sheng303-usb-mtp
+
+on property:sys.sheng.usb.role=device && property:sys.usb.ffs.ready=1 && property:sys.usb.config=fastboot && property:sys.usb.configfs=1
+    exec_background u:r:recovery:s0 root root -- /system/bin/sh /system/bin/sheng303-usb-mtp
+
+service sheng303-usb-role /system/bin/sh /system/bin/sheng303-usb-role
+    user root
+    group root
+    disabled
+    restart_period 1
+    seclabel u:r:recovery:s0
 

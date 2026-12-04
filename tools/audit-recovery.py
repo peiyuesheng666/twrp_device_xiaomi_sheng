@@ -73,8 +73,15 @@ def main():
     for path in ['init.recovery.sheng303.rc','init.recovery.sheng303.crypto.rc','init.recovery.usb.rc']:
         assert path in files
     assert files['system/bin/sheng303-usb-mtp'] == (a.tree/'scripts/sheng303-usb-mtp.sh').read_bytes()
+    assert files['system/bin/sheng303-usb-role'] == (a.tree/'scripts/sheng303-usb-role.sh').read_bytes()
     assert files['init.recovery.usb.rc'] == (a.tree/'recovery/root/init.recovery.usb.rc').read_bytes()
-    assert b'# PBAM00 Android 12 USB ownership' not in files.get('init.rc', files.get('system/etc/init/hw/init.rc', b''))
+    core = files.get('system/etc/init/hw/init.rc', files.get('init.rc', b''))
+    assert b'# PBAM00 Android 12 USB ownership' not in core
+    for mode in [b'adb', b'sideload', b'fastboot']:
+        header = b'on property:sys.usb.config=' + mode + b' && property:sys.usb.ffs.ready=1 && property:sys.usb.configfs=1\n'
+        action = core[core.index(header):].split(b'\non ', 1)[0]
+        assert b'sheng303-usb-mtp' in action and b'write /config/usb_gadget/g1/UDC' not in action, mode
+    assert b'sys.sheng.usb.role=device' in files['init.recovery.usb.rc']
     report={'image':a.image.name,'size_bytes':len(data),'sha256':hashlib.sha256(data).hexdigest(),
         'header_version':version,'pagesize':page,'kernel_matches_stock303':True,
         'ramdisk_compression':'zstd','ramdisk_entries':len(files),'fstab_matches_source':True,
@@ -82,6 +89,7 @@ def main():
         'other_device_payload_absent':True,
         'ntfs_tools_and_libraries_present':True,
         'mtp_role_and_rebind_guard_packaged':True,
+        'adb_sideload_fastboot_guards_and_role_monitor_packaged':True,
         'cache_mapping_absent':True,'device_boot_tested':False}
     a.report.write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))

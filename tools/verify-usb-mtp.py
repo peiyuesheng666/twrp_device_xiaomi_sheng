@@ -18,7 +18,7 @@ def verify(tree):
     results = []
     for case in ['fresh_device', 'already_bound', 'already_bound_relative_links',
                  'existing_relative_links', 'wrong_function_link', 'host', 'disconnected',
-                 'adb_only', 'ffs_not_ready', 'foreign_binding',
+                 'unsupported_mode', 'ffs_not_ready', 'foreign_binding',
                  'role_changed_before_bind', 'concurrent_helper']:
         with tempfile.TemporaryDirectory(prefix='sheng-usb-') as folder:
             root = Path(folder)
@@ -36,7 +36,7 @@ def verify(tree):
             props = root / 'props'
             props.mkdir()
             values = {'sys.usb.controller': 'a600000.dwc3',
-                      'sys.usb.config': 'adb' if case == 'adb_only' else 'mtp,adb',
+                      'sys.usb.config': 'charging' if case == 'unsupported_mode' else 'mtp,adb',
                       'sys.usb.configfs': '1', 'sys.usb.ffs.ready': '1',
                       'sys.usb.ffs.mtp.ready': '0' if case == 'ffs_not_ready' else '1',
                       'sys.usb.state': 'before'}
@@ -80,7 +80,7 @@ def verify(tree):
             else:
                 assert udc.read_text() == bound and udc.stat().st_mtime_ns == before, case
                 assert (props / 'sys.usb.state').read_text() == ('mtp,adb' if case in ['already_bound', 'already_bound_relative_links'] else 'before'), case
-            if case in ['already_bound', 'already_bound_relative_links', 'host', 'disconnected', 'adb_only', 'ffs_not_ready', 'foreign_binding', 'concurrent_helper']:
+            if case in ['already_bound', 'already_bound_relative_links', 'host', 'disconnected', 'unsupported_mode', 'ffs_not_ready', 'foreign_binding', 'concurrent_helper']:
                 assert (gadget / 'idVendor').read_text() == 'untouched', case
             assert (root / 'tmp/sheng303-usb-mtp.lock').exists() == (case == 'concurrent_helper')
             results.append(case)

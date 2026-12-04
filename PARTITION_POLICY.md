@@ -95,3 +95,17 @@ on the actual recovery shell, printf '%s\n' to an unbound gadget's idVendor
 returns EINVAL, while printf '%s' succeeds. The v8 trace failed at that first
 attribute write before reaching UDC. Plain-file checks cannot reproduce this
 configfs store behavior; physical MTP and SuperSpeed tests remain necessary.
+
+The same guarded helper now handles ADB, sideload and fastboot. The sheng build
+patch replaces all three unconditional core init bind actions; it does not add
+a competing binder. Their product IDs and FunctionFS functions stay upstream.
+The external-drive trace showed core ADB readiness binding UDC after disconnect,
+raising an unbalanced-IRQ warning, then retrying while the port was a host.
+The helper validates the current mode and role again before any bind, and
+preserves an existing binding instead of repeatedly writing UDC.
+
+A read-only role monitor publishes kernel role transitions to init. Entering
+device mode retries the helper, covering FunctionFS readiness arriving before
+the role switch. The monitor does not force roles, change PHY settings or
+unbind gadgets. Run `python3 tools/verify-usb-guard.py --source <source-root>`
+for all four modes, failed and late transitions, and actual role-loop checks.

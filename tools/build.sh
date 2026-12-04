@@ -22,6 +22,7 @@ export OUT_DIR="${OUT_DIR:-out-sheng-standalone-$flavor}"
 export ALLOW_MISSING_DEPENDENCIES=true
 unset FOX_MAINTAINER_PATCH_VERSION
 python3 "$tree_root/tools/apply-platform-fixes.py" --source "$PWD"
+python3 "$tree_root/tools/apply-usb-guard.py" --source "$PWD"
 python3 "$tree_root/tools/apply-partition-policy.py" --source "$PWD"
 python3 "$tree_root/tools/prepare-device-tools.py" --source "$PWD"
 # Limit envsetup hooks to this device when other device trees are present.
