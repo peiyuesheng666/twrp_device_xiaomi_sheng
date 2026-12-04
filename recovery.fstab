@@ -22,3 +22,6 @@ vendor_dlkm /vendor_dlkm erofs ro wait,logical,slotselect,backup=1
 
 # Mount-only firmware; never offer calibration/firmware storage for wiping.
 /dev/block/by-name/modem /firmware vfat ro,nosuid,nodev,noatime wait,slotselect,flashimg=0,wipeingui=0,canbewiped=0,backup=0
+
+# Removable USB storage: filesystem is probed (including NTFS).
+/devices/platform/soc/a600000.ssusb* /usb-otg auto defaults storage,removable,backup=0,wipeingui=0,canbewiped=0

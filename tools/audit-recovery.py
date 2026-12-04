@@ -56,6 +56,8 @@ def main():
     assert all('backup=1' in line.split()[-1].split(',') for line in logical_lines.values())
     assert 'wait,slotselect,flashimg=0,wipeingui=0,canbewiped=0,backup=0' in fstab
     assert not any(' /cache ' in line for line in fstab.splitlines())
+    assert '/devices/platform/soc/a600000.ssusb* /usb-otg auto' in fstab
+    assert '/dev/block/sda1' not in fstab
     for tool in ['mount.ntfs', 'fsck.ntfs', 'mkfs.ntfs']:
         assert files['system/bin/' + tool].startswith(b'\x7fELF'), tool
     for lib in ['libntfs-3g.so', 'libfuse-lite.so']:

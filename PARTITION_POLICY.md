@@ -63,3 +63,8 @@ TW_INCLUDE_NTFS_3G includes mount.ntfs, fsck.ntfs and mkfs.ntfs plus their
 shared libraries. The existing frontend NTFS-3G/FUSE mount path supports NTFS
 USB storage without depending on an in-kernel NTFS driver. Device mounting
 and read/write behavior still require a physical USB drive test.
+
+USB OTG uses the a600000.ssusb sysfs controller path with upstream coldboot
+and hotplug discovery. Disk letters are assigned dynamically; internal UFS
+devices cannot match this USB-only prefix. Upstream discovers each partition
+on the matched disk and falls back to the whole disk for unpartitioned media.
