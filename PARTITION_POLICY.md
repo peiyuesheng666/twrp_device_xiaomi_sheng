@@ -77,3 +77,12 @@ add another filter to those menus.
 Dynamic USB volumes retain the upstream autostorage translation (Storage / 存储)
 and numeric suffixes. No display or storagename override is set in recovery.fstab;
 fixed USB mount-point translations are left to each frontend.
+
+The MTP FunctionFS-ready trigger invokes sheng303-usb-mtp. It binds UDC only
+while the Type-C role is device, validates both FunctionFS readiness flags,
+and avoids rewriting an already bound controller. This prevents readiness
+retries from requesting Qualcomm PHY resume while disconnected or in OTG host
+mode. The helper also rechecks the role immediately before binding. It does
+not force a reported USB speed; SuperSpeed negotiation remains a physical
+controller/PHY operation that requires device testing. Run
+`python3 tools/verify-usb-mtp.py` for the isolated configfs/sysfs checks.

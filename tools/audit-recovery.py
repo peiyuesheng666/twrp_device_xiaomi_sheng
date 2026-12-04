@@ -72,6 +72,8 @@ def main():
     assert not any('PBAM00' in name or 'a5-stock' in name for name in files)
     for path in ['init.recovery.sheng303.rc','init.recovery.sheng303.crypto.rc','init.recovery.usb.rc']:
         assert path in files
+    assert files['system/bin/sheng303-usb-mtp'] == (a.tree/'scripts/sheng303-usb-mtp.sh').read_bytes()
+    assert files['init.recovery.usb.rc'] == (a.tree/'recovery/root/init.recovery.usb.rc').read_bytes()
     assert b'# PBAM00 Android 12 USB ownership' not in files.get('init.rc', files.get('system/etc/init/hw/init.rc', b''))
     report={'image':a.image.name,'size_bytes':len(data),'sha256':hashlib.sha256(data).hexdigest(),
         'header_version':version,'pagesize':page,'kernel_matches_stock303':True,
@@ -79,6 +81,7 @@ def main():
         'partition_protection_compiled':True,'logical_backup_partitions':sorted(logical_names),
         'other_device_payload_absent':True,
         'ntfs_tools_and_libraries_present':True,
+        'mtp_role_and_rebind_guard_packaged':True,
         'cache_mapping_absent':True,'device_boot_tested':False}
     a.report.write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))

@@ -18,6 +18,7 @@ PRODUCT_COPY_FILES += \
     $(DEVICE_PATH)/assets/Magisk-v30.7-sheng-recovery.zip:recovery/root/FFiles/OF_Magisk/Magisk.zip \
     $(DEVICE_PATH)/scripts/sheng303-hardware.sh:recovery/root/system/bin/sheng303-hardware \
     $(DEVICE_PATH)/scripts/sheng303-touch.sh:recovery/root/system/bin/sheng303-touch \
+    $(DEVICE_PATH)/scripts/sheng303-usb-mtp.sh:recovery/root/system/bin/sheng303-usb-mtp \
     $(DEVICE_PATH)/scripts/sheng303-run.sh:recovery/root/system/bin/sheng303-run \
     $(DEVICE_PATH)/scripts/sheng303-logs.sh:recovery/root/system/bin/sheng303-logs
 
