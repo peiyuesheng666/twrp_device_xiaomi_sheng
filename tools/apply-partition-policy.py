@@ -11,12 +11,102 @@ def insert(text, old, new):
         raise RuntimeError('Unsupported partition source context: ' + old[:90])
     return text.replace(old, new)
 
+USB_HELPER = '''#ifdef SHENG_PARTITION_POLICY
+static void sheng_wait_for_usb_state(const char* target, const char* operation) {
+    char state[PROPERTY_VALUE_MAX] = {};
+    for (int attempt = 0; attempt < 300; ++attempt) {
+        property_get("sys.usb.state", state, "");
+        if (strcmp(state, target) == 0) return;
+        usleep(10000);
+    }
+    LOGERR("Timed out waiting for USB state '%s' after %s (current '%s')\\n", target, operation, state);
+}
+#endif
+'''
+
+def patch_usb_modes(text):
+    for header in ["#include <cutils/properties.h>", "#include <string.h>", "#include <unistd.h>"]:
+        if header not in text:
+            includes = list(re.finditer(r"^#include[^\n]*$", text, re.M))
+            if includes:
+                end = includes[-1].end()
+                text = text[:end] + "\n" + header + text[end:]
+            else:
+                text = header + "\n" + text
+    edits = []
+    for name in ["Enable_MTP", "Disable_MTP"]:
+        matches = list(re.finditer(r"\b" + name + r"\s*\([^;{}]*\)\s*\{", text))
+        if len(matches) != 1:
+            raise RuntimeError("Expected exactly one " + name + " definition in partitionmanager.cpp")
+        match = matches[0]
+        open_brace = text.index("{", match.start())
+        depth, end = 1, open_brace + 1
+        while depth:
+            if text[end] == "{":
+                depth += 1
+            elif text[end] == "}":
+                depth -= 1
+            end += 1
+        body = text[open_brace + 1:end - 1]
+        if "sheng_wait_for_usb_state(" not in body:
+            call = re.compile(r'(?m)^(?P<indent>[ \t]*)property_set\(\s*"sys\.usb\.config"\s*,\s*(?P<value>"(?:[^"\\]|\\.)*"|[^,]+?)\s*\);')
+            matched = list(call.finditer(body))
+            if not matched:
+                raise RuntimeError("No sys.usb.config property update found in " + name)
+            def replace_property(call_match):
+                indent = call_match.group("indent")
+                value = call_match.group("value")
+                target = value.strip().strip('"')
+                if target == "none":
+                    return (call_match.group(0) + "\n"
+                            + indent + "#ifdef SHENG_PARTITION_POLICY\n"
+                            + indent + "sheng_wait_for_usb_state(\"none\", \"disconnect\");\n"
+                            + indent + "usleep(250000);\n"
+                            + indent + "#endif")
+                return (indent + "#ifdef SHENG_PARTITION_POLICY\n"
+                        + call_match.group(0) + "\n"
+                        + indent + "sheng_wait_for_usb_state(" + value + ", \"configuration\");\n"
+                        + indent + "#else\n" + call_match.group(0) + "\n"
+                        + indent + "#endif")
+            body = call.sub(replace_property, body)
+        if name == "Enable_MTP":
+            body = body.replace('sheng_wait_for_usb_state("mtp,adb", "configuration");\n', '')
+            body = re.sub(
+                r'(?m)^[ \t]*#ifdef SHENG_PARTITION_POLICY\n[ \t]*sheng_wait_for_usb_state\("mtp,adb", "MTP startup"\);\n[ \t]*#endif\n?',
+                '', body)
+            marker = '\tmtppid = mtp->forkserver(mtppipe);\n\tif (mtppid) {'
+            if marker not in body:
+                raise RuntimeError("Unable to locate successful MTP startup point")
+            startup_wait = ('\n#ifdef SHENG_PARTITION_POLICY\n'
+                '\t\tsheng_wait_for_usb_state("mtp,adb", "MTP startup");\n'
+                '#endif')
+            body = body.replace(marker, marker + startup_wait, 1)
+        edits.append((open_brace + 1, end - 1, body))
+    for start, end, body in reversed(edits):
+        text = text[:start] + body + text[end:]
+    helper_start = text.find("#ifdef SHENG_PARTITION_POLICY\nstatic void sheng_wait_for_usb_state(")
+    if helper_start >= 0:
+        helper_end = text.find("\n#endif", helper_start)
+        if helper_end < 0:
+            raise RuntimeError("Unterminated USB state helper")
+        suffix = text[helper_end + len("\n#endif"):].lstrip("\n")
+        text = text[:helper_start] + USB_HELPER.rstrip() + "\n\n" + suffix
+    else:
+        match = re.search(r"\bEnable_MTP\s*\([^;{}]*\)\s*\{", text)
+        if not match:
+            raise RuntimeError("Unable to place USB state helper before Enable_MTP")
+        line_start = text.rfind("\n", 0, match.start()) + 1
+        text = text[:line_start] + USB_HELPER + "\n" + text[line_start:]
+    return text
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--source', required=True, type=Path)
     args = parser.parse_args()
     recovery = args.source/'bootable/recovery'
     updates = {}
+    usb = recovery/'partitionmanager.cpp'
+    updates[usb] = patch_usb_modes(usb.read_text())
     makefile = recovery/'Android.mk'
     updates[makefile] = insert(makefile.read_text(),
         'LOCAL_CFLAGS += -DPLATFORM_SDK_VERSION=$(PLATFORM_SDK_VERSION)',
@@ -24,7 +114,7 @@ def main():
         'ifeq ($(TARGET_DEVICE),sheng)\n'
         'LOCAL_CFLAGS += -DSHENG_PARTITION_POLICY\nendif')
     manager = recovery/'partitionmanager.cpp'
-    text = manager.read_text()
+    text = updates[manager]
     text = insert(text, '\tsuperPartition->Can_Flash_Img = true;',
         '\tsuperPartition->Can_Flash_Img = true;\n'
         '#ifdef SHENG_PARTITION_POLICY\n'
@@ -111,7 +201,7 @@ def main():
     for path, content in updates.items():
         if path.read_text() != content:
             path.write_text(content)
-    print('Applied sheng partition menu consistency and persist protection')
+    print('Applied sheng USB handoff, partition menus, and persist protection')
 
 if __name__ == '__main__':
     main()

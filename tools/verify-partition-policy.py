@@ -19,6 +19,19 @@ def body(text, offset):
 def verify(source, tree):
     recovery = source/'bootable/recovery'
     manager = (recovery/'partitionmanager.cpp').read_text()
+    usb = (recovery/'partitionmanager.cpp').read_text()
+    assert 'property_set("sys.usb.config", "none");' in usb
+    assert 'property_get("sys.usb.state", state, "");' in usb
+    assert 'usleep(250000);' in usb
+    assert usb.count('sheng_wait_for_usb_state(') >= 4
+    assert 'sheng_wait_for_usb_state("mtp,adb", "configuration");' not in usb
+    assert usb.index('mtppid = mtp->forkserver(mtppipe);') < usb.index(
+        'sheng_wait_for_usb_state("mtp,adb", "MTP startup");')
+    init_rc = (tree/'recovery/root/init.recovery.sheng303.rc').read_text()
+    assert 'setprop sys.usb.config mtp,adb' in init_rc
+    assert 'setprop sys.usb.config adb' not in init_rc
+    assert 'sheng_wait_for_usb_state("mtp,adb", "MTP startup");' in usb
+    assert 'sheng_wait_for_usb_state("adb", "configuration");' in usb
     lists = manager[manager.index('void TWPartitionManager::Get_Partition_List'):]
     branches = []
     names = []
@@ -198,6 +211,7 @@ int main() {
             '-DSHENG_PARTITION_POLICY',str(path/'test.cpp'),'-o',str(path/'test')],check=True)
         subprocess.run([str(path/'test')],check=True)
     return {'frontend':source.name,'actual_menu_branches_compiled':names,
+        'usb_mode_transitions_wait_for_gadget_state':True,
         'actual_wipe_guard_compiled':True,'menu_consistency':True,
         'eight_logical_and_seven_raw_partitions_backupable':True,
         'full_super_label_in_backup_and_image_picker':True,

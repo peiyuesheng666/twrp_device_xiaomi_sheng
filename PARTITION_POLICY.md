@@ -7,6 +7,11 @@ manual wipe/partition management: `boot`, `init_boot`, `vendor_boot`, `recovery`
 Existing Data, Cache, Dalvik and internal-storage choices remain available.
 Raw targets use their exact partition identifiers in all these lists.
 
+Recovery requests mtp,adb at boot so ADB does not start in an ADB-only mode
+and then get torn down as MTP initializes. MTP startup waits for the gadget to
+report mtp,adb; later MTP enable/disable transitions wait for none before
+switching configurations. This avoids racing adbd against gadget reconfiguration.
+
 `persist` remains read-only and mountable. It is excluded from image flashing,
 manual wipe and partition tools. Both the fstab capabilities and the actual
 wipe/image-flash methods enforce this restriction. This protects Recovery's
