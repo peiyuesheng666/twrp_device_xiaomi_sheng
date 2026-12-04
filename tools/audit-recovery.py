@@ -47,7 +47,7 @@ def main():
     ramdisk=data[ramdisk_start:ramdisk_start+ramdisk_size]
     decoded=subprocess.check_output(['zstd','-d','-q','-c'],input=ramdisk)
     files=cpio_files(decoded)
-    fstab=files['etc/recovery.fstab'].decode()
+    fstab=files.get('system/etc/recovery.fstab', files.get('etc/recovery.fstab', b'')).decode()
     assert fstab== (a.tree/'recovery.fstab').read_text()
     logical_names = {'system','system_ext','product','mi_ext','odm','vendor','system_dlkm','vendor_dlkm'}
     logical_lines = {line.split()[0]:line for line in fstab.splitlines()
@@ -64,7 +64,7 @@ def main():
     assert not any('PBAM00' in name or 'a5-stock' in name for name in files)
     for path in ['init.recovery.sheng303.rc','init.recovery.sheng303.crypto.rc','init.recovery.usb.rc']:
         assert path in files
-    assert b'# PBAM00 Android 12 USB ownership' not in files['init.rc']
+    assert b'# PBAM00 Android 12 USB ownership' not in files.get('init.rc', files.get('system/etc/init/hw/init.rc', b''))
     report={'image':a.image.name,'size_bytes':len(data),'sha256':hashlib.sha256(data).hexdigest(),
         'header_version':version,'pagesize':page,'kernel_matches_stock303':True,
         'ramdisk_compression':'zstd','ramdisk_entries':len(files),'fstab_matches_source':True,
