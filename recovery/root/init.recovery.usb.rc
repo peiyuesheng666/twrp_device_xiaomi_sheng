@@ -58,6 +58,6 @@ service sheng303-usb-role /system/bin/sh /system/bin/sheng303-usb-role
     user root
     group root
     disabled
-    restart_period 1
+    restart_period 5
     seclabel u:r:recovery:s0
 

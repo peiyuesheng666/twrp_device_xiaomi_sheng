@@ -24,6 +24,9 @@ def verify(tree, source):
     boot = load(tree / 'tools/verify_usb_boot_order.py', 'usb_boot')
     patcher = load(tree / 'tools/apply-usb-guard.py', 'usb_patch')
     core = source / 'bootable/recovery/etc/init.rc'
+    for line in (tree / 'recovery/root/init.recovery.usb.rc').read_text().splitlines():
+        if line.strip().startswith('restart_period '):
+            assert int(line.split()[1]) >= 5, 'Android 12 init requires restart_period >= 5'
     assert patcher.patch(core.read_text()) == core.read_text(), 'Guard patch missing or not idempotent'
     action_list = boot.actions(core) + boot.actions(tree / 'recovery/root/init.recovery.usb.rc')
     for mode in ['adb', 'sideload', 'fastboot', 'mtp,adb']:
