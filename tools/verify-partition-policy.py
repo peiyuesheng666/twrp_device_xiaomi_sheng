@@ -77,7 +77,9 @@ void gui_err(const char*) {}
 string gui_parse_text(const char* text) { return text; }
 struct Msg { explicit Msg(const char*) {} Msg& operator()(const string&) { return *this; } };
 void gui_msg(const Msg&) {}
-struct PartitionList { string Display_Name, Mount_Point; int selected=0; };
+struct PartitionList { string Display_Name, Mount_Point; int selected=0; unsigned long long PartitionSize=0; bool isFiles=false; };
+struct DataManager { static int GetIntValue(const char*) { return 0; } };
+const int BM_FILES=0;
 struct PartitionSettings {};
 struct TWPartition {
  string Mount_Point, Display_Name, Backup_Display_Name, Backup_Path, Storage_Name, SubPartition_Of;
@@ -86,7 +88,8 @@ struct TWPartition {
  bool Can_Be_Mounted=false, Can_Be_Backed_Up=false, Wipe_Available_in_GUI=false;
  bool Is_SubPartition=false, Has_SubPartition=false;
  bool Is_Present=true, Has_Android_Secure=false, Has_Data_Media=false;
- bool Can_Flash_Img=false, Can_Be_Wiped=false;
+ bool Can_Flash_Img=false, Can_Be_Wiped=false, Can_Be_Adv_Backed_Up=false;
+ int Backup_Method=0;
  bool still_mounted=false;
  bool Is_Mounted() { return still_mounted; }
  bool UnMount(bool) { ++unmounts; return unmount_ok; }
@@ -138,14 +141,21 @@ int main() {
  firmware.Mount_Point=firmware.Backup_Path="/firmware";
  firmware.Can_Be_Mounted=true;
  Partitions.push_back(&persist); Partitions.push_back(&firmware);
- for (const char* name : {"wipe","flashimg","part_option"}) {
+ for (const char* name : {"wipe","part_option"}) {
   vector<PartitionList> list; get_list(name,&list);
   if (list.empty()) continue;
   map<string,bool> found;
   for (auto& p:list) found[p.Mount_Point]=true;
-  for (auto path:paths) assert(found.count(path));
+  for (int i=0;i<7;++i) assert(found.count(paths[i]));
+  assert(found.count("/super"));
   assert(!found.count("/persist")); assert(!found.count("/firmware"));
  }
+ vector<PartitionList> imageTargets; get_list("flashimg",&imageTargets);
+ map<string,bool> imageFound;
+ for (auto& p:imageTargets) imageFound[p.Mount_Point]=true;
+ for (int i=0;i<7;++i) assert(imageFound.count(paths[i]));
+ assert(imageFound.count("/super"));
+ assert(!imageFound.count("/persist") && !imageFound.count("/firmware"));
  vector<PartitionList> mounts; get_list("mount",&mounts);
  assert(mounts.size()==10);
  vector<PartitionList> backups; get_list("backup",&backups);
