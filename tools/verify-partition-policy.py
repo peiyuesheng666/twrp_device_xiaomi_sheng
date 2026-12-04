@@ -22,16 +22,12 @@ def verify(source, tree):
     usb = (recovery/'partitionmanager.cpp').read_text()
     assert 'property_set("sys.usb.config", "none");' in usb
     assert 'property_get("sys.usb.state", state, "");' in usb
-    assert 'usleep(250000);' in usb
-    assert usb.count('sheng_wait_for_usb_state(') >= 4
-    assert 'sheng_wait_for_usb_state("mtp,adb", "configuration");' not in usb
-    assert usb.index('mtppid = mtp->forkserver(mtppipe);') < usb.index(
-        'sheng_wait_for_usb_state("mtp,adb", "MTP startup");')
+    assert 'usleep(250000);' not in usb
+    assert 'sheng_wait_for_usb_state(' not in usb
+    assert usb.count('sheng_wait_for_usb_disconnect()') == 3
     init_rc = (tree/'recovery/root/init.recovery.sheng303.rc').read_text()
     assert 'setprop sys.usb.config mtp,adb' in init_rc
     assert 'setprop sys.usb.config adb' not in init_rc
-    assert 'sheng_wait_for_usb_state("mtp,adb", "MTP startup");' in usb
-    assert 'sheng_wait_for_usb_state("adb", "configuration");' in usb
     lists = manager[manager.index('void TWPartitionManager::Get_Partition_List'):]
     branches = []
     names = []

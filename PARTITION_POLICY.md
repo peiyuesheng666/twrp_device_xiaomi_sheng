@@ -10,9 +10,13 @@ Dalvik and internal-storage choices remain available. Raw image selectors use
 exact partition identifiers.
 
 Recovery requests mtp,adb at boot so ADB does not start in an ADB-only mode
-and then get torn down as MTP initializes. MTP startup waits for the gadget to
-report mtp,adb; later MTP enable/disable transitions wait for none before
-switching configurations. This avoids racing adbd against gadget reconfiguration.
+and then get torn down as MTP initializes. MTP enable/disable transitions wait
+only for init to acknowledge disconnection before changing descriptors. This
+wait is bounded to one second and a failure stops the transition. There is no
+fixed settling sleep or synchronous wait for adb/mtp,adb: the guarded init
+helper binds asynchronously when the device role and FunctionFS are ready.
+In particular, toggling MTP while disconnected or serving OTG must not wait
+three seconds for a gadget state that cannot exist in that role.
 
 `persist` remains read-only and mountable. It is excluded from image flashing,
 manual wipe and partition tools. Both the fstab capabilities and the actual

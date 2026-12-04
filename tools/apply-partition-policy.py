@@ -12,14 +12,15 @@ def insert(text, old, new):
     return text.replace(old, new)
 
 USB_HELPER = '''#ifdef SHENG_PARTITION_POLICY
-static void sheng_wait_for_usb_state(const char* target, const char* operation) {
+static bool sheng_wait_for_usb_disconnect() {
     char state[PROPERTY_VALUE_MAX] = {};
-    for (int attempt = 0; attempt < 300; ++attempt) {
+    for (int attempt = 0; attempt < 100; ++attempt) {
         property_get("sys.usb.state", state, "");
-        if (strcmp(state, target) == 0) return;
+        if (strcmp(state, "none") == 0) return true;
         usleep(10000);
     }
-    LOGERR("Timed out waiting for USB state '%s' after %s (current '%s')\\n", target, operation, state);
+    LOGERR("Timed out disconnecting USB (current '%s')\\n", state);
+    return false;
 }
 #endif
 '''
@@ -48,43 +49,30 @@ def patch_usb_modes(text):
                 depth -= 1
             end += 1
         body = text[open_brace + 1:end - 1]
-        if "sheng_wait_for_usb_state(" not in body:
-            call = re.compile(r'(?m)^(?P<indent>[ \t]*)property_set\(\s*"sys\.usb\.config"\s*,\s*(?P<value>"(?:[^"\\]|\\.)*"|[^,]+?)\s*\);')
-            matched = list(call.finditer(body))
-            if not matched:
-                raise RuntimeError("No sys.usb.config property update found in " + name)
-            def replace_property(call_match):
-                indent = call_match.group("indent")
-                value = call_match.group("value")
-                target = value.strip().strip('"')
-                if target == "none":
-                    return (call_match.group(0) + "\n"
-                            + indent + "#ifdef SHENG_PARTITION_POLICY\n"
-                            + indent + "sheng_wait_for_usb_state(\"none\", \"disconnect\");\n"
-                            + indent + "usleep(250000);\n"
-                            + indent + "#endif")
-                return (indent + "#ifdef SHENG_PARTITION_POLICY\n"
-                        + call_match.group(0) + "\n"
-                        + indent + "sheng_wait_for_usb_state(" + value + ", \"configuration\");\n"
-                        + indent + "#else\n" + call_match.group(0) + "\n"
-                        + indent + "#endif")
-            body = call.sub(replace_property, body)
-        if name == "Enable_MTP":
-            body = body.replace('sheng_wait_for_usb_state("mtp,adb", "configuration");\n', '')
-            body = re.sub(
-                r'(?m)^[ \t]*#ifdef SHENG_PARTITION_POLICY\n[ \t]*sheng_wait_for_usb_state\("mtp,adb", "MTP startup"\);\n[ \t]*#endif\n?',
-                '', body)
-            marker = '\tmtppid = mtp->forkserver(mtppipe);\n\tif (mtppid) {'
-            if marker not in body:
-                raise RuntimeError("Unable to locate successful MTP startup point")
-            startup_wait = ('\n#ifdef SHENG_PARTITION_POLICY\n'
-                '\t\tsheng_wait_for_usb_state("mtp,adb", "MTP startup");\n'
-                '#endif')
-            body = body.replace(marker, marker + startup_wait, 1)
+        # Migrate the previous synchronous configuration waits. A disconnected
+        # port or OTG host deliberately never reaches an active gadget state.
+        body = re.sub(
+            r'(?m)^[ \t]*#ifdef SHENG_PARTITION_POLICY\n[ \t]*'
+            r'(property_set\("sys.usb.config", "(?:adb|mtp,adb)"\);)\n'
+            r'(?:[ \t]*sheng_wait_for_usb_state\([^\n]*\);\n)?'
+            r'[ \t]*#else\n[ \t]*\1\n[ \t]*#endif', r'\t\1', body)
+        body = re.sub(
+            r'(?m)^[ \t]*#ifdef SHENG_PARTITION_POLICY\n[ \t]*'
+            r'sheng_wait_for_usb_state\("(?:none|mtp,adb)", "(?:disconnect|MTP startup)"\);\n'
+            r'(?:[ \t]*usleep\(250000\);\n)?[ \t]*#endif\n?', '', body)
+        if 'sheng_wait_for_usb_disconnect()' not in body:
+            marker = 'property_set("sys.usb.config", "none");'
+            if body.count(marker) != 1:
+                raise RuntimeError("Expected one USB disconnect in " + name)
+            cleanup = '\t\t\tclose(mtppipe[0]);\n\t\t\tclose(mtppipe[1]);\n' if name == 'Enable_MTP' else ''
+            body = body.replace(marker, marker + '\n#ifdef SHENG_PARTITION_POLICY\n'
+                '\t\tif (!sheng_wait_for_usb_disconnect()) {\n' + cleanup +
+                '\t\t\treturn false;\n\t\t}\n#endif', 1)
         edits.append((open_brace + 1, end - 1, body))
     for start, end, body in reversed(edits):
         text = text[:start] + body + text[end:]
-    helper_start = text.find("#ifdef SHENG_PARTITION_POLICY\nstatic void sheng_wait_for_usb_state(")
+    helper_match = re.search(r'#ifdef SHENG_PARTITION_POLICY\nstatic (?:void sheng_wait_for_usb_state\(|bool sheng_wait_for_usb_disconnect\()', text)
+    helper_start = helper_match.start() if helper_match else -1
     if helper_start >= 0:
         helper_end = text.find("\n#endif", helper_start)
         if helper_end < 0:
