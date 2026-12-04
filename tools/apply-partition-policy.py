@@ -68,6 +68,17 @@ def patch_usb_modes(text):
             body = body.replace(marker, marker + '\n#ifdef SHENG_PARTITION_POLICY\n'
                 '\t\tif (!sheng_wait_for_usb_disconnect()) {\n' + cleanup +
                 '\t\t\treturn false;\n\t\t}\n#endif', 1)
+        if name == 'Disable_MTP' and 'const pid_t child = mtppid;' not in body:
+            original = ('\t\tkill(mtppid, SIGKILL);\n\t\tmtppid = 0;\n'
+                "\t\t// We don't care about the exit value, but this prevents a zombie process\n"
+                '\t\twaitpid(mtppid, &status, 0);')
+            body = insert(body, original,
+                '#ifdef SHENG_PARTITION_POLICY\n'
+                '\t\tconst pid_t child = mtppid;\n'
+                '\t\tkill(child, SIGKILL);\n\t\tmtppid = 0;\n'
+                '\t\t// Reap this MTP child, never another recovery subprocess.\n'
+                '\t\twhile (waitpid(child, &status, 0) == -1 && errno == EINTR) {}\n'
+                '#else\n' + original + '\n#endif')
         edits.append((open_brace + 1, end - 1, body))
     for start, end, body in reversed(edits):
         text = text[:start] + body + text[end:]

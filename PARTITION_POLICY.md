@@ -17,6 +17,9 @@ fixed settling sleep or synchronous wait for adb/mtp,adb: the guarded init
 helper binds asynchronously when the device role and FunctionFS are ready.
 In particular, toggling MTP while disconnected or serving OTG must not wait
 three seconds for a gadget state that cannot exist in that role.
+When stopping MTP, recovery retains the child PID through waitpid and retries
+an interrupted wait. It does not pass the cleared mtppid (zero), which could
+reap an unrelated child from recovery's process group.
 
 `persist` remains read-only and mountable. It is excluded from image flashing,
 manual wipe and partition tools. Both the fstab capabilities and the actual

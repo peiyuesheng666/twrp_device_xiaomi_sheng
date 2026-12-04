@@ -25,10 +25,12 @@ def verify(source):
         'bool TWPartitionManager::Disable_MTP(void)'])
     cpp = r'''
 #include <cassert>
+#include <cerrno>
 #include <cstring>
 #include <map>
 #include <string>
 #include <vector>
+#include <sys/types.h>
 using namespace std;
 #define SHENG_PARTITION_POLICY
 #define TW_HAS_MTP
@@ -39,6 +41,7 @@ using namespace std;
 map<string,string> props;
 vector<string> requests;
 int sleeps, elapsed, closes, storages, fork_result=42, waited=-1, killed=-1;
+int wait_interruptions=0, wait_calls=0;
 bool disconnect_ack=true;
 int property_get(const char* key, char* value, const char* fallback) {
     auto i=props.find(key); strcpy(value, i==props.end()?fallback:i->second.c_str()); return strlen(value);
@@ -58,7 +61,11 @@ int usleep(unsigned int usec) {
 int pipe(int* fds) {fds[0]=10; fds[1]=11; return 0;}
 int close(int) {++closes; return 0;}
 int kill(int pid, int) {killed=pid; return 0;}
-int waitpid(int pid, int*, int) {waited=pid; return pid;}
+int waitpid(int pid, int*, int) {
+ waited=pid; ++wait_calls;
+ if (wait_interruptions-- > 0) {errno=EINTR; return -1;}
+ return pid;
+}
 void gui_err(const char*) {}
 struct TWFunc {static void write_to_file(const char*, const string&) {}}
 ;
@@ -78,7 +85,7 @@ struct TWPartitionManager {
 void reset(const char* mode) {
  props={{"sys.usb.config",mode},{"sys.usb.state",mode}};
  requests.clear(); sleeps=elapsed=closes=storages=0;
- fork_result=42; disconnect_ack=true; waited=killed=-1;
+ fork_result=42; disconnect_ack=true; waited=killed=-1; wait_interruptions=wait_calls=0;
 }
 int main() {
  for(const char* role : {"device", "host", "none"}) {
@@ -94,9 +101,11 @@ int main() {
   assert(p.Enable_MTP()); assert(requests.size()==2 && storages==1);
 
   reset("mtp,adb"); props["sys.sheng.usb.role"]=role;
+  wait_interruptions=1;
   p.mtppid=42; p.mtp_write_fd=11;
   assert(p.Disable_MTP());
   assert(elapsed==22000 && killed==42 && p.mtppid==0);
+  assert(waited==42 && wait_calls==2);
   assert(props["sys.usb.config"]=="adb" && props["tw_mtp_enabled"]=="0");
   assert((requests==vector<string>{"none","adb"}));
  }
