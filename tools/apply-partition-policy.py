@@ -99,6 +99,31 @@ def patch_usb_modes(text):
         text = text[:line_start] + USB_HELPER + "\n" + text[line_start:]
     return text
 
+
+def patch_fox_otg_path(text):
+    marker = '// Match the sheng fstab while preserving other OrangeFox devices.'
+    if marker not in text:
+        if text.count('"/usb_otg"') != 4:
+            raise RuntimeError('Unsupported OrangeFox OTG path references')
+        text = text.replace('"/usb_otg"', 'SHENG_FOX_USB_OTG_PATH')
+        text = (marker + '\n#ifdef SHENG_PARTITION_POLICY\n'
+                '#define SHENG_FOX_USB_OTG_PATH "/usb-otg"\n'
+                '#else\n#define SHENG_FOX_USB_OTG_PATH "/usb_otg"\n#endif\n' + text)
+    lookup = '\tstatic TWPartition* usbotg = Find_Partition_By_Path("usb_otg");'
+    text = insert(text, lookup,
+        '#ifdef SHENG_PARTITION_POLICY\n'
+        '\tstatic TWPartition* usbotg = Find_Partition_By_Path(SHENG_FOX_USB_OTG_PATH);\n'
+        '#else\n' + lookup + '\n#endif')
+    # Hotplug removal clears Primary_Block_Device before this UI callback.
+    # Continue using the cached device paths long enough to unmount it.
+    removal = '\t} else return;\n\n\tif (TWFunc::Path_Exists(usbotg_prim)'
+    text = insert(text, removal,
+        '#ifdef SHENG_PARTITION_POLICY\n'
+        '\t} else if (!usbotg_mounted) return;\n'
+        '#else\n\t} else return;\n#endif\n\n'
+        '\tif (TWFunc::Path_Exists(usbotg_prim)')
+    return text
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--source', required=True, type=Path)
@@ -107,6 +132,8 @@ def main():
     updates = {}
     usb = recovery/'partitionmanager.cpp'
     updates[usb] = patch_usb_modes(usb.read_text())
+    if (recovery/'orangefox.mk').is_file():
+        updates[usb] = patch_fox_otg_path(updates[usb])
     makefile = recovery/'Android.mk'
     updates[makefile] = insert(makefile.read_text(),
         'LOCAL_CFLAGS += -DPLATFORM_SDK_VERSION=$(PLATFORM_SDK_VERSION)',

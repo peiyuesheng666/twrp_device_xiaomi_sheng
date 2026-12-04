@@ -109,3 +109,11 @@ device mode retries the helper, covering FunctionFS readiness arriving before
 the role switch. The monitor does not force roles, change PHY settings or
 unbind gadgets. Run `python3 tools/verify-usb-guard.py --source <source-root>`
 for all four modes, failed and late transitions, and actual role-loop checks.
+
+OrangeFox's OTG callback and file-manager refresh use /usb-otg on sheng,
+matching the fstab instead of its hard-coded /usb_otg path. The callback also
+finishes unmounting after the block remove event clears Primary_Block_Device.
+Other devices retain the original paths and callback behavior. Run
+`python3 tools/verify-fox-otg.py --source <orangefox-source-root>` to compile
+and exercise the actual callback with simulated insert/remove/reinsert events.
+This does not make a disk enumerate when the USB host sees only a hub.
