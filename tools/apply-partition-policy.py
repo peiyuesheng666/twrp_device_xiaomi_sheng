@@ -199,8 +199,19 @@ def main():
     text = text[:menu_start] + menu + text[menu_end:]
     auto_label = 'Translate_Partition((*sysfs)->Mount_Point.c_str(), "autostorage", "Storage", "autostorage", "Storage");'
     usb_label = 'Translate_Partition((*sysfs)->Mount_Point.c_str(), "usbotg", "USB OTG", "usbotg", "USB OTG");'
-    # Restore upstream naming for dynamically discovered storage.
-    text = text.replace(usb_label, auto_label)
+    # The sysfs fallback otherwise overwrites the fixed USB mount-point name.
+    label_marker = '// Keep the sheng USB placeholder named like the default TWRP entry.'
+    if label_marker not in text:
+        text = text.replace(usb_label, auto_label)
+        if text.count(auto_label) != 1:
+            raise RuntimeError('Expected one sysfs storage translation')
+        text = text.replace(auto_label,
+            '#ifdef SHENG_PARTITION_POLICY\n'
+            '\t\t\t' + label_marker + '\n'
+            '\t\t\tif ((*sysfs)->Mount_Point == "/usb-otg")\n'
+            '\t\t\t\t' + usb_label + '\n'
+            '\t\t\telse\n'
+            '#endif\n\t\t\t\t' + auto_label)
     updates[manager] = text
     partition = recovery/'partition.cpp'
     text = partition.read_text()

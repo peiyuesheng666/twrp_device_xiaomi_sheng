@@ -74,9 +74,11 @@ Can_Be_Mounted). Removable USB placeholders stay available in the mount list
 and install-page storage picker before a disk is present; availability does not
 add another filter to those menus.
 
-Dynamic USB volumes retain the upstream autostorage translation (Storage / 存储)
-and numeric suffixes. No display or storagename override is set in recovery.fstab;
-fixed USB mount-point translations are left to each frontend.
+The sheng /usb-otg sysfs placeholder uses the default TWRP usbotg translation
+(USB OTG) in both frontends, instead of being overwritten by the generic
+autostorage label (Storage / 存储). Both mount and install pickers consume the
+same partition names. Discovered volumes retain their numeric suffixes, and
+unrelated sysfs storage keeps the upstream autostorage translation.
 
 The MTP FunctionFS-ready trigger invokes sheng303-usb-mtp. It binds UDC only
 while the Type-C role is device, validates both FunctionFS readiness flags,
