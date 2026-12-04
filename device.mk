@@ -20,6 +20,7 @@ PRODUCT_COPY_FILES += \
     $(DEVICE_PATH)/scripts/sheng303-touch.sh:recovery/root/system/bin/sheng303-touch \
     $(DEVICE_PATH)/scripts/sheng303-usb-mtp.sh:recovery/root/system/bin/sheng303-usb-mtp \
     $(DEVICE_PATH)/scripts/sheng303-usb-role.sh:recovery/root/system/bin/sheng303-usb-role \
+    $(DEVICE_PATH)/scripts/sheng303-usb-enumeration.sh:recovery/root/system/bin/sheng303-usb-enumeration \
     $(DEVICE_PATH)/scripts/sheng303-run.sh:recovery/root/system/bin/sheng303-run \
     $(DEVICE_PATH)/scripts/sheng303-logs.sh:recovery/root/system/bin/sheng303-logs
 

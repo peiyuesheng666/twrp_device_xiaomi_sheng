@@ -74,6 +74,7 @@ def main():
         assert path in files
     assert files['system/bin/sheng303-usb-mtp'] == (a.tree/'scripts/sheng303-usb-mtp.sh').read_bytes()
     assert files['system/bin/sheng303-usb-role'] == (a.tree/'scripts/sheng303-usb-role.sh').read_bytes()
+    assert files['system/bin/sheng303-usb-enumeration'] == (a.tree/'scripts/sheng303-usb-enumeration.sh').read_bytes()
     assert files['system/bin/sheng303-touch'] == (a.tree/'scripts/sheng303-touch.sh').read_bytes()
     touch_firmware = 'lib/firmware/novatek_nt36532_n81a_fw_csot.bin'
     assert files[touch_firmware] == (a.tree/'recovery/root'/touch_firmware).read_bytes()
@@ -85,6 +86,8 @@ def main():
         action = core[core.index(header):].split(b'\non ', 1)[0]
         assert b'sheng303-usb-mtp' in action and b'write /config/usb_gadget/g1/UDC' not in action, mode
     assert b'sys.sheng.usb.role=device' in files['init.recovery.usb.rc']
+    assert b'start sheng303-usb-enumeration' in files['init.recovery.usb.rc']
+    assert b'service sheng303-usb-enumeration /system/bin/sh /system/bin/sheng303-usb-enumeration' in files['init.recovery.usb.rc']
     report={'image':a.image.name,'size_bytes':len(data),'sha256':hashlib.sha256(data).hexdigest(),
         'header_version':version,'pagesize':page,'kernel_matches_stock303':True,
         'ramdisk_compression':'zstd','ramdisk_entries':len(files),'fstab_matches_source':True,
@@ -93,6 +96,7 @@ def main():
         'ntfs_tools_and_libraries_present':True,
         'mtp_role_and_rebind_guard_packaged':True,
         'adb_sideload_fastboot_guards_and_role_monitor_packaged':True,
+        'bounded_superspeed_enumeration_retry_packaged':True,
         'touch_startup_and_firmware_match_source':True,
         'cache_mapping_absent':True,'device_boot_tested':False}
     a.report.write_text(json.dumps(report,indent=2)+'\n')

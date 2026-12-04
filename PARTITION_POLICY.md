@@ -153,3 +153,23 @@ awake-panel request completed in 99.6ms with fw_ver=19; requesting it while
 the panel is asleep fails, so the brightness guard is required. The original
 driver boot work remains available. Verify early-boot timing on the device;
 host checks cannot establish when a real touch becomes responsive.
+
+The SuperSpeed enumeration monitor retries a stalled ADB or MTP+ADB connection
+once through the UDC soft_connect interface. A v15 native failure left the UDC
+at default/address zero while the Windows hub still reported the preceding MTP
+PID. A one-second soft disconnect followed by connect restored configured
+SuperSpeed ADB without changing functions or descriptors. The monitor waits
+four half-second observations, checks device role and current FunctionFS
+readiness again, and leaves configured, USB 2, host, sideload and fastboot
+connections alone. A pending marker lets a restarted monitor finish its own
+disconnect only after the device role and readiness return. A mode change
+cancels that marker because init owns the new configuration.
+
+Run `python3 tools/verify-usb-enumeration.py` for the synthetic transition checks.
+The actual candidate passed eight native GUI MTP toggles with PC ADB protocol
+acknowledgements and configured SuperSpeed after each; four stalled returns to
+ADB used the retry. This is a bounded recovery for the observed enumeration
+failure, not a demonstrated kernel fix or an OTG repair. The latest physical
+OTG trace still enumerated only the hub and no downstream disk, so filesystem
+mounting cannot succeed yet. Kernel and all 338 modules match the earlier TWRP
+image that did enumerate a disk; electrical tuning changes lack evidence.
