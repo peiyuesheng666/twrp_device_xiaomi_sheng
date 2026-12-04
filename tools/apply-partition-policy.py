@@ -183,6 +183,20 @@ def main():
         text = text.replace(flash_start, flash_policy)
     elif '(*iter)->Can_Flash_Img && (*iter)->Is_Present' not in text:
         raise RuntimeError('Unsupported image-flash predicate in partitionmanager.cpp')
+    # Match either frontend's whitespace; braces may start on the next line.
+    # Filter menus only: discovery still needs to initialize placeholder entries.
+    menu_start = text.index('void TWPartitionManager::Get_Partition_List(')
+    menu_end = text.index('int TWPartitionManager::Fstab_Processed(', menu_start)
+    menu = text[menu_start:menu_end]
+    storage_predicate = r'if\s*\(\(\*iter\)->Is_Storage(?:\s*&&\s*\(\*iter\)->Is_Present\s*&&\s*\(\*iter\)->Can_Be_Mounted)?\s*\)'
+    mount_predicate = r'if\s*\(\(\*iter\)->Can_Be_Mounted(?:\s*&&\s*\(\*iter\)->Is_Present)?\s*\)'
+    menu, storage_count = re.subn(storage_predicate,
+        'if ((*iter)->Is_Storage && (*iter)->Is_Present && (*iter)->Can_Be_Mounted)', menu)
+    menu, mount_count = re.subn(mount_predicate,
+        'if ((*iter)->Can_Be_Mounted && (*iter)->Is_Present)', menu)
+    if storage_count != 1 or mount_count != 1:
+        raise RuntimeError('Expected one storage and one mount menu predicate')
+    text = text[:menu_start] + menu + text[menu_end:]
     updates[manager] = text
     partition = recovery/'partition.cpp'
     text = partition.read_text()

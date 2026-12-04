@@ -35,7 +35,7 @@ def verify(source, tree):
     lists = manager[manager.index('void TWPartitionManager::Get_Partition_List'):]
     branches = []
     names = []
-    for name in ['mount', 'backup', 'part_option', 'wipe', 'flashimg']:
+    for name in ['mount', 'storage', 'backup', 'part_option', 'wipe', 'flashimg']:
         token = 'if (ListType == "'+name+'")'
         if token not in lists:
             continue
@@ -93,16 +93,19 @@ string gui_parse_text(const char* text) { return text; }
 struct Msg { explicit Msg(const char*) {} Msg& operator()(const string&) { return *this; } };
 void gui_msg(const Msg&) {}
 struct PartitionList { string Display_Name, Mount_Point; int selected=0; unsigned long long PartitionSize=0; bool isFiles=false; };
-struct DataManager { static int GetIntValue(const char*) { return 0; } };
+struct DataManager {
+ static int GetIntValue(const char*) { return 0; }
+ static string GetCurrentStoragePath() { return "/data"; }
+};
 const int BM_FILES=0;
 struct PartitionSettings {};
 struct TWPartition {
- string Mount_Point, Display_Name, Backup_Display_Name, Backup_Path, Storage_Name, SubPartition_Of;
+ string Mount_Point, Display_Name, Backup_Display_Name, Backup_Path, Storage_Name, SubPartition_Of, Storage_Path;
  string Current_File_System="emmc", Actual_Block_Device="mock";
- unsigned long long Backup_Size=1048576;
+ unsigned long long Backup_Size=1048576, Free=1048576;
  bool Can_Be_Mounted=false, Can_Be_Backed_Up=false, Wipe_Available_in_GUI=false;
  bool Is_SubPartition=false, Has_SubPartition=false;
- bool Is_Present=true, Has_Android_Secure=false, Has_Data_Media=false;
+ bool Is_Present=true, Has_Android_Secure=false, Has_Data_Media=false, Is_Storage=false;
  bool Can_Flash_Img=false, Can_Be_Wiped=false, Can_Be_Adv_Backed_Up=false;
  int Backup_Method=0;
  bool still_mounted=false;
@@ -177,6 +180,34 @@ int main() {
  assert(!imageFound.count("/persist") && !imageFound.count("/firmware"));
  vector<PartitionList> mounts; get_list("mount",&mounts);
  assert(mounts.size()==10);
+ // Discovery parents are not usable volumes; a bare USB filesystem still is.
+ TWPartition missing, parent, usb1, usb2, bare;
+ missing.Mount_Point=missing.Storage_Path="/usb-missing";
+ missing.Display_Name=missing.Storage_Name="Storage";
+ missing.Is_Storage=missing.Can_Be_Mounted=true; missing.Is_Present=false;
+ parent.Mount_Point=parent.Storage_Path="/usb-parent";
+ parent.Display_Name=parent.Storage_Name="Storage";
+ parent.Is_Storage=parent.Is_Present=true; parent.Can_Be_Mounted=false;
+ usb1.Mount_Point=usb1.Storage_Path="/usb-otg-1";
+ usb1.Display_Name=usb1.Storage_Name="Storage 1";
+ usb1.Is_Storage=usb1.Is_Present=usb1.Can_Be_Mounted=true;
+ usb1.Is_SubPartition=true; usb1.SubPartition_Of="/usb-otg";
+ usb2=usb1; usb2.Mount_Point=usb2.Storage_Path="/usb-otg-2";
+ usb2.Display_Name=usb2.Storage_Name="Storage 2";
+ bare.Mount_Point=bare.Storage_Path="/usb-otg";
+ bare.Display_Name=bare.Storage_Name="Storage";
+ bare.Is_Storage=bare.Is_Present=bare.Can_Be_Mounted=true;
+ for (auto* item : {&missing, &parent, &usb1, &usb2, &bare}) Partitions.push_back(item);
+ for (const char* name : {"mount", "storage"}) {
+  vector<PartitionList> list; get_list(name,&list);
+  map<string,string> found;
+  for (auto& p:list) found[p.Mount_Point]=p.Display_Name;
+  assert(!found.count("/usb-missing")); assert(!found.count("/usb-parent"));
+  assert(found.at("/usb-otg-1").rfind("Storage 1",0)==0);
+  assert(found.at("/usb-otg-2").rfind("Storage 2",0)==0);
+  assert(found.at("/usb-otg").rfind("Storage",0)==0);
+ }
+ for (int i=0; i<5; ++i) Partitions.pop_back();
  vector<PartitionList> backups; get_list("backup",&backups);
  map<string,string> backed;
  for (auto& p:backups) backed[p.Mount_Point]=p.Display_Name;
@@ -217,6 +248,8 @@ int main() {
         subprocess.run([str(path/'test')],check=True)
     return {'frontend':source.name,'actual_menu_branches_compiled':names,
         'usb_mode_transitions_wait_for_gadget_state':True,
+        'storage_and_mount_hide_unusable_placeholders':True,
+        'multiple_usb_partitions_and_bare_disks_visible':True,
         'actual_wipe_guard_compiled':True,'menu_consistency':True,
         'eight_logical_and_seven_raw_partitions_backupable':True,
         'seven_raw_targets_hidden_from_wipe_lists_but_flashable':True,

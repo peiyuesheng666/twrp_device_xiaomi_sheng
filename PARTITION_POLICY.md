@@ -68,3 +68,6 @@ USB OTG uses the a600000.ssusb sysfs controller path with upstream coldboot
 and hotplug discovery. Disk letters are assigned dynamically; internal UFS
 devices cannot match this USB-only prefix. Upstream discovers each partition
 on the matched disk and falls back to the whole disk for unpartitioned media.
+
+Storage and mount menus omit absent or unmountable USB discovery placeholders.
+Filtering is limited to menu construction so storage initialization can still run.
