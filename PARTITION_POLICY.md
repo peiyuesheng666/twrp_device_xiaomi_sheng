@@ -2,9 +2,10 @@
 
 TWRP and OrangeFox hide Super from wipe and partition-management lists.
 Super remains available for image flashing and backup. The seven raw image
-targets remain available in manual wipe, image flashing and backup selectors.
-Existing Data, Cache, Dalvik and internal-storage choices remain available.
-Raw image selectors use exact partition identifiers.
+partitions (boot, init_boot, vendor_boot, recovery, dtbo, vbmeta, vbmeta_system)
+remain in image flashing and backup selectors but are hidden from advanced
+wipe and other wipe-like lists. Existing Data, Cache, Dalvik and internal-storage
+choices remain available. Raw image selectors use exact partition identifiers.
 
 Recovery requests mtp,adb at boot so ADB does not start in an ADB-only mode
 and then get torn down as MTP initializes. MTP startup waits for the gadget to
@@ -46,9 +47,10 @@ hardware patches. It removes its temporary allowlist after envsetup.
 
 Run `python3 device/xiaomi/sheng/tools/verify-partition-policy.py --source
 <source-root>`. The test compiles the actual frontend mount, backup, image-flash and partition
-menu branches plus wipe/flash protection with simulated block I/O. It checks all
-eight logical backup entries, complete Super labels, menu consistency, persist
-rejection, absent-device handling, raw-format rejection, unmount failures,
-discard failures, and super unmount ordering. It does not
+menu branches plus wipe/flash protection with simulated block I/O. It checks
+logical and raw backup entries, hidden advanced-wipe targets, image-flash
+visibility, complete Super labels, menu consistency, persist rejection,
+absent-device handling, raw-format rejection, unmount failures, discard failures,
+and super unmount ordering. It does not
 write to physical partitions. A physical-device boot and GUI check is still
 required for newly built images.

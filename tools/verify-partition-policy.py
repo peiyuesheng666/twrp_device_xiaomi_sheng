@@ -59,7 +59,7 @@ def verify(source, tree):
     assert 'superPartition->Wipe_During_Factory_Reset = false;' in manager
     raw_entries = [line for line in fstab.splitlines() if 'slotselect,flashimg=1' in line]
     assert len(raw_entries) == 7
-    assert all('wipeingui=1,canbewiped=1,backup=1' in line for line in raw_entries)
+    assert all('wipeingui=0,canbewiped=1,backup=1' in line for line in raw_entries)
     logical_names = ['system', 'system_ext', 'product', 'mi_ext', 'odm', 'vendor',
                      'system_dlkm', 'vendor_dlkm']
     logical_entries = {line.split()[0]: line for line in fstab.splitlines()
@@ -160,7 +160,7 @@ int main() {
   if (list.empty()) continue;
   map<string,bool> found;
   for (auto& p:list) found[p.Mount_Point]=true;
-  for (int i=0;i<7;++i) assert(found.count(paths[i]));
+  for (int i=0;i<7;++i) assert(!found.count(paths[i]));
   assert(!found.count("/super"));
   assert(!found.count("/persist")); assert(!found.count("/firmware"));
  }
@@ -214,6 +214,7 @@ int main() {
         'usb_mode_transitions_wait_for_gadget_state':True,
         'actual_wipe_guard_compiled':True,'menu_consistency':True,
         'eight_logical_and_seven_raw_partitions_backupable':True,
+        'seven_raw_targets_hidden_from_wipe_lists_but_flashable':True,
         'full_super_label_in_backup_and_image_picker':True,
         'persist_wipe_and_flash_rejected':True,'raw_format_rejected':True,
         'absent_and_unmount_failure_rejected':True,'discard_error_propagated':True,

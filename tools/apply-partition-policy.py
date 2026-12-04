@@ -140,6 +140,13 @@ def main():
         '#ifdef SHENG_PARTITION_POLICY\n'
         '                && (*iter)->Is_Present && (*iter)->Mount_Point != "/persist"\n'
         '                && (*iter)->Mount_Point != "/super"\n'
+        '                && (*iter)->Mount_Point != "/boot"\n'
+        '                && (*iter)->Mount_Point != "/init_boot"\n'
+        '                && (*iter)->Mount_Point != "/vendor_boot"\n'
+        '                && (*iter)->Mount_Point != "/recovery"\n'
+        '                && (*iter)->Mount_Point != "/dtbo"\n'
+        '                && (*iter)->Mount_Point != "/vbmeta"\n'
+        '                && (*iter)->Mount_Point != "/vbmeta_system"\n'
         '#endif\n                )')
     if wipe_start in text:
         text = text.replace(wipe_start, wipe_policy)
@@ -152,6 +159,13 @@ def main():
             raise RuntimeError('Unsupported wipe-menu predicate in partitionmanager.cpp')
         additions = [
             '                && (*iter)->Mount_Point != "/super"\n',
+            '                && (*iter)->Mount_Point != "/boot"\n',
+            '                && (*iter)->Mount_Point != "/init_boot"\n',
+            '                && (*iter)->Mount_Point != "/vendor_boot"\n',
+            '                && (*iter)->Mount_Point != "/recovery"\n',
+            '                && (*iter)->Mount_Point != "/dtbo"\n',
+            '                && (*iter)->Mount_Point != "/vbmeta"\n',
+            '                && (*iter)->Mount_Point != "/vbmeta_system"\n',
         ]
         for match in reversed(matches):
             conditions = match.group(2)
