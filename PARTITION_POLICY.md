@@ -173,3 +173,17 @@ failure, not a demonstrated kernel fix or an OTG repair. The latest physical
 OTG trace still enumerated only the hub and no downstream disk, so filesystem
 mounting cannot succeed yet. Kernel and all 338 modules match the earlier TWRP
 image that did enumerate a disk; electrical tuning changes lack evidence.
+
+A subsequent v16 native capture enumerated the 214b:7250 hub and 346d:5678
+disk, then mounted both sdg partitions (exFAT and FAT) at USB 2 speed. It also
+exposed duplicate child partition objects and simultaneous exfat-fuse commands:
+one mount succeeded, the other reported a nonempty mountpoint and fell back
+to vfat with zero size. OrangeFox's battery monitor was calling the OTG
+callback concurrently with the GUI's hotplug handler. On sheng, polling now
+runs once per second on that GUI thread, after queued uevent handling and
+before page updates. Other OrangeFox devices keep the battery-thread callback;
+TWRP does not have that OrangeFox polling thread. The default USB OTG paths,
+names and storage selectors remain unchanged. verify-fox-otg.py checks call
+placement and compiles the actual callback and polling code. Real post-change
+disk and UI validation is still required; the earlier enumeration failures
+must not be described as conclusively repaired by this concurrency fix.

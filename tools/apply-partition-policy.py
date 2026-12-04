@@ -123,6 +123,37 @@ def patch_fox_otg_path(text):
         '\tif (TWFunc::Path_Exists(usbotg_prim)')
     return text
 
+def patch_fox_otg_thread(recovery, updates):
+    # The battery thread could discover the same child partition concurrently
+    # with GUI hotplug handling, racing two FUSE mounts at the same path.
+    battery = recovery/'twrp.cpp'
+    call = '\t\t\tPartitionManager.Check_UsbOtg_Status();'
+    updates[battery] = insert(battery.read_text(), call,
+        '#ifndef SHENG_PARTITION_POLICY\n' + call + '\n#endif')
+    header = recovery/'partitions.hpp'
+    declaration = '\tvoid Check_UsbOtg_Status();'
+    updates[header] = insert(header.read_text(), declaration,
+        declaration + '\n\tvoid Check_UsbOtg_Status_On_Gui();')
+    gui = recovery/'gui/gui.cpp'
+    anchor = '\n\t\tif (!gForceRender.get_value())'
+    updates[gui] = insert(gui.read_text(), anchor,
+        '\n\t\t// Serialize OTG polling with read_uevent on this GUI thread.\n'
+        '\t\tPartitionManager.Check_UsbOtg_Status_On_Gui();\n' + anchor)
+    manager = recovery/'partitionmanager.cpp'
+    text = updates[manager]
+    text = insert(text, '#include <stdio.h>', '#include <stdio.h>\n#include <chrono>')
+    updates[manager] = insert(text, 'void TWPartitionManager::Check_UsbOtg_Status() {',
+        'void TWPartitionManager::Check_UsbOtg_Status_On_Gui() {\n'
+        '#ifdef SHENG_PARTITION_POLICY\n'
+        '\tstatic auto next_check = std::chrono::steady_clock::time_point::min();\n'
+        '\tconst auto now = std::chrono::steady_clock::now();\n'
+        '\tif (now < next_check) return;\n'
+        '\tnext_check = now + std::chrono::seconds(1);\n'
+        '\tCheck_UsbOtg_Status();\n'
+        '#endif\n}\n\n'
+        'void TWPartitionManager::Check_UsbOtg_Status() {')
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--source', required=True, type=Path)
@@ -274,6 +305,8 @@ def main():
         '\t\treturn false;\n\t}\n'
         '#endif')
     updates[partition] = text
+    if (recovery/'orangefox.mk').is_file():
+        patch_fox_otg_thread(recovery, updates)
     for path, content in updates.items():
         if path.read_text() != content:
             path.write_text(content)
