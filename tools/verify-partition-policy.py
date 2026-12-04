@@ -46,7 +46,7 @@ def verify(source, tree):
     assert 'superPartition->Wipe_During_Factory_Reset = false;' in manager
     raw_entries = [line for line in fstab.splitlines() if 'slotselect,flashimg=1' in line]
     assert len(raw_entries) == 7
-    assert all('wipeingui=1,canbewiped=1' in line for line in raw_entries)
+    assert all('wipeingui=1,canbewiped=1,backup=1' in line for line in raw_entries)
     logical_names = ['system', 'system_ext', 'product', 'mi_ext', 'odm', 'vendor',
                      'system_dlkm', 'vendor_dlkm']
     logical_entries = {line.split()[0]: line for line in fstab.splitlines()
@@ -124,7 +124,8 @@ int main() {
   auto& p=raw[i]; p.Mount_Point=paths[i]; p.Backup_Path=paths[i];
   p.Display_Name=string(paths[i]).substr(1); p.Backup_Display_Name=p.Display_Name;
   p.Can_Flash_Img=p.Can_Be_Wiped=p.Wipe_Available_in_GUI=true;
-  if (i==7) { p.Can_Be_Backed_Up=true; p.Backup_Display_Name=build_super_label(); }
+  p.Can_Be_Backed_Up=true;
+  if (i==7) p.Backup_Display_Name=build_super_label();
   Partitions.push_back(&p);
  }
  TWPartition persist, firmware;
@@ -162,6 +163,7 @@ int main() {
  map<string,string> backed;
  for (auto& p:backups) backed[p.Mount_Point]=p.Display_Name;
  for (auto path:logical_paths) assert(backed.count(path));
+ for (int i=0;i<7;++i) assert(backed.count(paths[i]));
  assert(!backed.count("/persist") && !backed.count("/firmware"));
  assert(backed.count("/super") && backed["/super"].rfind(SUPER_EXPECTED,0)==0);
  vector<PartitionList> images; get_list("flashimg",&images);
@@ -197,7 +199,7 @@ int main() {
         subprocess.run([str(path/'test')],check=True)
     return {'frontend':source.name,'actual_menu_branches_compiled':names,
         'actual_wipe_guard_compiled':True,'menu_consistency':True,
-        'eight_mountable_logical_partitions_backupable':True,
+        'eight_logical_and_seven_raw_partitions_backupable':True,
         'full_super_label_in_backup_and_image_picker':True,
         'persist_wipe_and_flash_rejected':True,'raw_format_rejected':True,
         'absent_and_unmount_failure_rejected':True,'discard_error_propagated':True,

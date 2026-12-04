@@ -17,10 +17,11 @@ The mount menu retains the logical filesystems from the official 303 fstab,
 metadata, Data, Cache and persist, and adds read-only firmware from the active
 slot's modem partition. Raw image partitions cannot be mounted as filesystems.
 
-The backup picker explicitly enables the eight real mountable logical
-filesystems: system, system_ext, product, mi_ext, odm, vendor, system_dlkm and
-vendor_dlkm. Persist and firmware remain excluded from backup and restore. The
-Backup and image-flash selectors show all eight names inside the Super label.
+The backup picker explicitly enables the eight mountable logical filesystems:
+system, system_ext, product, mi_ext, odm, vendor, system_dlkm and vendor_dlkm. It
+also exposes the seven raw image partitions for image backups. Persist and
+firmware remain excluded from backup and restore. The Backup and image-flash
+selectors show all eight names inside the Super label.
 
 Raw image wipes use the frontend's block-discard implementation instead of
 filesystem formatting or rm-rf. Attempts to reformat a raw target are rejected.
