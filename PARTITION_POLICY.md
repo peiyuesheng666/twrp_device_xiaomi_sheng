@@ -88,3 +88,10 @@ mode. The helper also rechecks the role immediately before binding. It does
 not force a reported USB speed; SuperSpeed negotiation remains a physical
 controller/PHY operation that requires device testing. Run
 `python3 tools/verify-usb-mtp.py` for the isolated configfs/sysfs checks.
+
+Configfs function links are compared after readlink -f resolves the kernel's
+relative link targets. Attribute values are written without a trailing newline:
+on the actual recovery shell, printf '%s\n' to an unbound gadget's idVendor
+returns EINVAL, while printf '%s' succeeds. The v8 trace failed at that first
+attribute write before reaching UDC. Plain-file checks cannot reproduce this
+configfs store behavior; physical MTP and SuperSpeed tests remain necessary.

@@ -16,7 +16,8 @@ def verify(tree):
     assert 'write /config/usb_gadget/g1/UDC' not in trigger
     assert 'scripts/sheng303-usb-mtp.sh:recovery/root/system/bin/sheng303-usb-mtp' in (tree / 'device.mk').read_text()
     results = []
-    for case in ['fresh_device', 'already_bound', 'host', 'disconnected',
+    for case in ['fresh_device', 'already_bound', 'already_bound_relative_links',
+                 'existing_relative_links', 'wrong_function_link', 'host', 'disconnected',
                  'adb_only', 'ffs_not_ready', 'foreign_binding',
                  'role_changed_before_bind', 'concurrent_helper']:
         with tempfile.TemporaryDirectory(prefix='sheng-usb-') as folder:
@@ -41,14 +42,17 @@ def verify(tree):
                       'sys.usb.state': 'before'}
             for key, value in values.items():
                 (props / key).write_text(value)
-            bound = 'a600000.dwc3' if case == 'already_bound' else 'another.controller' if case == 'foreign_binding' else ''
+            bound = 'a600000.dwc3' if case in ['already_bound', 'already_bound_relative_links'] else 'another.controller' if case == 'foreign_binding' else ''
             udc = gadget / 'UDC'
             udc.write_text(bound)
             for path in [gadget / 'idVendor', gadget / 'idProduct', config / 'strings/0x409/configuration']:
                 path.write_text('untouched')
-            if case == 'already_bound':
+            if case in ['already_bound', 'already_bound_relative_links', 'existing_relative_links', 'wrong_function_link']:
                 for name, function in [('f1', 'ffs.mtp'), ('f2', 'ffs.adb')]:
-                    (config / name).symlink_to(gadget / 'functions' / function)
+                    target = gadget / 'functions' / function
+                    if case == 'wrong_function_link' and name == 'f1':
+                        target = gadget / 'functions/ffs.adb'
+                    (config / name).symlink_to(target if case == 'already_bound' else os.path.relpath(target, config))
             before = udc.stat().st_mtime_ns
             script = source.replace('/config/', str(root) + '/config/').replace('/sys/', str(root) + '/sys/').replace('/tmp/sheng303', str(root) + '/tmp/sheng303')
             (root / 'binder.sh').write_text(script)
@@ -67,16 +71,16 @@ def verify(tree):
                        MOCK_PROPS=str(props), MOCK_ROLE=str(role),
                        MOCK_FLIP_ROLE='1' if case == 'role_changed_before_bind' else '0')
             result = subprocess.run(['bash', str(root / 'binder.sh')], env=env, capture_output=True, text=True)
-            assert result.returncode == (1 if case == 'foreign_binding' else 0), (case, result.stderr)
-            if case == 'fresh_device':
+            assert result.returncode == (1 if case in ['foreign_binding', 'wrong_function_link'] else 0), (case, result.stderr)
+            if case in ['fresh_device', 'existing_relative_links']:
                 assert udc.read_text().strip() == 'a600000.dwc3'
                 assert (props / 'sys.usb.state').read_text() == 'mtp,adb'
-                assert (config / 'f1').readlink() == gadget / 'functions/ffs.mtp'
-                assert (config / 'f2').readlink() == gadget / 'functions/ffs.adb'
+                assert (config / 'f1').resolve() == gadget / 'functions/ffs.mtp'
+                assert (config / 'f2').resolve() == gadget / 'functions/ffs.adb'
             else:
                 assert udc.read_text() == bound and udc.stat().st_mtime_ns == before, case
-                assert (props / 'sys.usb.state').read_text() == ('mtp,adb' if case == 'already_bound' else 'before'), case
-            if case in ['already_bound', 'host', 'disconnected', 'adb_only', 'ffs_not_ready', 'foreign_binding', 'concurrent_helper']:
+                assert (props / 'sys.usb.state').read_text() == ('mtp,adb' if case in ['already_bound', 'already_bound_relative_links'] else 'before'), case
+            if case in ['already_bound', 'already_bound_relative_links', 'host', 'disconnected', 'adb_only', 'ffs_not_ready', 'foreign_binding', 'concurrent_helper']:
                 assert (gadget / 'idVendor').read_text() == 'untouched', case
             assert (root / 'tmp/sheng303-usb-mtp.lock').exists() == (case == 'concurrent_helper')
             results.append(case)
