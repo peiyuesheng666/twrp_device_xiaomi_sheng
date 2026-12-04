@@ -49,10 +49,17 @@ on boot
 # host mode. Stop the service, including starts requested by a USB-mode change,
 # and resume it when a computer is attached in a normal ADB configuration.
 on property:sys.sheng.usb.role=host
+    setprop sys.usb.ffs.ready 0
     stop adbd
 
 on property:sys.sheng.usb.role=host && property:init.svc.adbd=running
+    setprop sys.usb.ffs.ready 0
     stop adbd
+
+# adbd publishes ready=1 after writing FunctionFS descriptors, but does not
+# clear it when killed. A fresh peripheral connection must wait for new ones.
+on property:init.svc.adbd=stopped
+    setprop sys.usb.ffs.ready 0
 
 on property:sys.sheng.usb.role=device && property:sys.usb.config=adb && property:sys.usb.configfs=1
     start adbd

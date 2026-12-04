@@ -77,9 +77,11 @@ def verify_adbd_roles(action_list):
     for role in ['host', 'none', 'device']:
         for mode in ['adb', 'mtp,adb', 'none', 'fastboot']:
             props = {'sys.sheng.usb.role': role, 'sys.usb.config': mode,
-                     'sys.usb.configfs': '1', 'init.svc.adbd': 'running'}
+                     'sys.usb.configfs': '1', 'init.svc.adbd': 'running',
+                     'sys.usb.ffs.ready': '1'}
             for event in ['sys.sheng.usb.role', 'init.svc.adbd']:
                 commands = []
+                lifecycle = []
                 for action in action_list:
                     terms = action['condition'].split(' && ')
                     if not any(t.startswith('property:' + event + '=') for t in terms):
@@ -87,15 +89,23 @@ def verify_adbd_roles(action_list):
                     if all(t.startswith('property:') and
                            props.get(t[9:].split('=', 1)[0]) == t.split('=', 1)[1]
                            for t in terms):
+                        lifecycle.extend(action['commands'])
                         commands.extend(c for c in action['commands']
                                         if c in [['start', 'adbd'], ['stop', 'adbd']])
                 if role == 'host':
                     assert commands and all(c == ['stop', 'adbd'] for c in commands), (role, mode, event)
+                    # Invalidate the old descriptors before stopping the service;
+                    # MTP can reopen its endpoints while adbd is still stopped.
+                    for index, command in enumerate(lifecycle):
+                        if command == ['stop', 'adbd']:
+                            assert ['setprop', 'sys.usb.ffs.ready', '0'] in lifecycle[:index], (role, mode, event, lifecycle)
                 elif role == 'device' and mode in ['adb', 'mtp,adb'] and event == 'sys.sheng.usb.role':
                     assert commands == [['start', 'adbd']], (role, mode, commands)
                 else:
                     assert not commands, (role, mode, event, commands)
                 cases.append(role + ':' + mode + ':' + event)
+    stopped = [a for a in action_list if a['condition'] == 'property:init.svc.adbd=stopped']
+    assert any(['setprop', 'sys.usb.ffs.ready', '0'] in a['commands'] for a in stopped), 'adbd exit leaves stale FunctionFS readiness'
     return cases
 
 

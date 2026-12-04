@@ -106,3 +106,11 @@ selected USB configuration and MTP UI state are retained. This fixes the observe
 peripheral-service retry loop; it does not establish a fix for the separate
 hub disconnect or missing downstream drive. The role/action replay and Android
 12 init parser validate service conditions; physical OTG remains unverified.
+
+Stopping adbd also invalidates sys.usb.ffs.ready, both before the host-role stop
+and on the service's stopped notification. The next bind must wait for adbd to
+write fresh FunctionFS descriptors. The v14 native notification replay exposed
+a premature bind with stale readiness (UDC start returned -19), followed by an
+ADB transport that required disabling MTP to recover. This change addresses
+the stale-readiness path; protocol reconnect and physical OTG require device
+validation beyond the property/action tests.
