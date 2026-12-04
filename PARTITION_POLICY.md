@@ -71,3 +71,7 @@ on the matched disk and falls back to the whole disk for unpartitioned media.
 
 Storage and mount menus omit absent or unmountable USB discovery placeholders.
 Filtering is limited to menu construction so storage initialization can still run.
+
+Dynamic USB volumes retain the upstream autostorage translation (Storage / 存储)
+and numeric suffixes. No display or storagename override is set in recovery.fstab;
+the standard fixed /usb-otg translation remains USB OTG / 外置 U 盘.

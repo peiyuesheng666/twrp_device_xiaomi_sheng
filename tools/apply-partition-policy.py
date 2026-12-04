@@ -197,6 +197,10 @@ def main():
     if storage_count != 1 or mount_count != 1:
         raise RuntimeError('Expected one storage and one mount menu predicate')
     text = text[:menu_start] + menu + text[menu_end:]
+    auto_label = 'Translate_Partition((*sysfs)->Mount_Point.c_str(), "autostorage", "Storage", "autostorage", "Storage");'
+    usb_label = 'Translate_Partition((*sysfs)->Mount_Point.c_str(), "usbotg", "USB OTG", "usbotg", "USB OTG");'
+    # Restore upstream naming for dynamically discovered storage.
+    text = text.replace(usb_label, auto_label)
     updates[manager] = text
     partition = recovery/'partition.cpp'
     text = partition.read_text()
