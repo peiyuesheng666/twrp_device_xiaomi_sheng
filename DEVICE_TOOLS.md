@@ -95,3 +95,14 @@ recovery 的链接目标包装 gui_print：该 AVB 包装器的命令行保留�
 
 The port preserves the TeamWin / OrangeFox attribution and GPL-3.0-or-later
 license. See `src/ORANGEFOX-NOTICE`.
+
+## OTG host and ADB lifecycle
+
+The v13 device trace repeatedly reopened ADB FunctionFS endpoints approximately
+once per second while the controller was an OTG host. The role notification now
+stops adbd during host operation, including a later start caused by a USB mode
+change, and starts it again on device-role entry for adb and mtp,adb. Recovery's
+selected USB configuration and MTP UI state are retained. This fixes the observed
+peripheral-service retry loop; it does not establish a fix for the separate
+hub disconnect or missing downstream drive. The role/action replay and Android
+12 init parser validate service conditions; physical OTG remains unverified.

@@ -71,6 +71,34 @@ def verify_startup(tree, action_list):
     return results
 
 
+def verify_adbd_roles(action_list):
+    """Replay actual init service actions for OTG and computer reconnects."""
+    cases = []
+    for role in ['host', 'none', 'device']:
+        for mode in ['adb', 'mtp,adb', 'none', 'fastboot']:
+            props = {'sys.sheng.usb.role': role, 'sys.usb.config': mode,
+                     'sys.usb.configfs': '1', 'init.svc.adbd': 'running'}
+            for event in ['sys.sheng.usb.role', 'init.svc.adbd']:
+                commands = []
+                for action in action_list:
+                    terms = action['condition'].split(' && ')
+                    if not any(t.startswith('property:' + event + '=') for t in terms):
+                        continue
+                    if all(t.startswith('property:') and
+                           props.get(t[9:].split('=', 1)[0]) == t.split('=', 1)[1]
+                           for t in terms):
+                        commands.extend(c for c in action['commands']
+                                        if c in [['start', 'adbd'], ['stop', 'adbd']])
+                if role == 'host':
+                    assert commands and all(c == ['stop', 'adbd'] for c in commands), (role, mode, event)
+                elif role == 'device' and mode in ['adb', 'mtp,adb'] and event == 'sys.sheng.usb.role':
+                    assert commands == [['start', 'adbd']], (role, mode, commands)
+                else:
+                    assert not commands, (role, mode, event, commands)
+                cases.append(role + ':' + mode + ':' + event)
+    return cases
+
+
 def verify(tree, source):
     boot = load(tree / 'tools/verify_usb_boot_order.py', 'usb_boot')
     patcher = load(tree / 'tools/apply-usb-guard.py', 'usb_patch')
@@ -81,6 +109,7 @@ def verify(tree, source):
     assert patcher.patch(core.read_text()) == core.read_text(), 'Guard patch missing or not idempotent'
     action_list = boot.actions(core) + boot.actions(tree / 'recovery/root/init.recovery.usb.rc')
     startup_results = verify_startup(tree, action_list)
+    adbd_role_results = verify_adbd_roles(action_list)
     for mode in ['adb', 'sideload', 'fastboot', 'mtp,adb']:
         candidates = [a for a in action_list
                       if f'property:sys.usb.config={mode}' in a['condition'].split(' && ')
@@ -210,6 +239,7 @@ def verify(tree, source):
             process.terminate()
             process.communicate(timeout=5)
     return {'guard_cases_passed': results, 'startup_cases_passed': startup_results,
+            'adbd_role_cases_passed': adbd_role_results,
             'role_transition_loop_passed': True,
             'core_binding_actions_replaced': True, 'physical_usb_tested': False}
 

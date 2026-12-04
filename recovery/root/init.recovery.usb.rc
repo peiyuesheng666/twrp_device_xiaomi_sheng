@@ -45,6 +45,21 @@ on property:sys.usb.ffs.ready=1 && property:sys.usb.ffs.mtp.ready=1 && property:
 on boot
     start sheng303-usb-role
 
+# adbd repeatedly reopens FunctionFS when no peripheral UDC is available in
+# host mode. Stop the service, including starts requested by a USB-mode change,
+# and resume it when a computer is attached in a normal ADB configuration.
+on property:sys.sheng.usb.role=host
+    stop adbd
+
+on property:sys.sheng.usb.role=host && property:init.svc.adbd=running
+    stop adbd
+
+on property:sys.sheng.usb.role=device && property:sys.usb.config=adb && property:sys.usb.configfs=1
+    start adbd
+
+on property:sys.sheng.usb.role=device && property:sys.usb.config=mtp,adb && property:sys.usb.configfs=1
+    start adbd
+
 on property:sys.sheng.usb.role=device && property:sys.usb.ffs.ready=1 && property:sys.usb.ffs.mtp.ready=1 && property:sys.usb.config=mtp,adb && property:sys.usb.configfs=1
     exec_background u:r:recovery:s0 root root -- /system/bin/sh /system/bin/sheng303-usb-mtp
 
