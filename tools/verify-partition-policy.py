@@ -52,6 +52,7 @@ def verify(source, tree):
     flash_guard = flash[:flash.index('\n\tstring Restore_File_System')] + '\n (void)part_settings; return true;\n}'
     fstab = (tree/'recovery.fstab').read_text()
     assert not any(' /cache ' in line for line in fstab.splitlines())
+    assert 'TW_INCLUDE_NTFS_3G := true' in (tree/'BoardConfig.mk').read_text()
     assert '/persist ext4 ro,' in fstab
     persist = next(line for line in fstab.splitlines() if ' /persist ' in line)
     assert all(flag in persist for flag in ['canbewiped=0','wipeingui=0','flashimg=0'])

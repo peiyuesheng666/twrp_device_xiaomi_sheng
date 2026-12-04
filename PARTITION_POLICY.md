@@ -56,3 +56,10 @@ absent-device handling, raw-format rejection, unmount failures, discard failures
 and super unmount ordering. It does not
 write to physical partitions. A physical-device boot and GUI check is still
 required for newly built images.
+
+## NTFS external storage
+
+TW_INCLUDE_NTFS_3G includes mount.ntfs, fsck.ntfs and mkfs.ntfs plus their
+shared libraries. The existing frontend NTFS-3G/FUSE mount path supports NTFS
+USB storage without depending on an in-kernel NTFS driver. Device mounting
+and read/write behavior still require a physical USB drive test.
