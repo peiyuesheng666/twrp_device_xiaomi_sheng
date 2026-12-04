@@ -74,6 +74,9 @@ def main():
         assert path in files
     assert files['system/bin/sheng303-usb-mtp'] == (a.tree/'scripts/sheng303-usb-mtp.sh').read_bytes()
     assert files['system/bin/sheng303-usb-role'] == (a.tree/'scripts/sheng303-usb-role.sh').read_bytes()
+    assert files['system/bin/sheng303-touch'] == (a.tree/'scripts/sheng303-touch.sh').read_bytes()
+    touch_firmware = 'lib/firmware/novatek_nt36532_n81a_fw_csot.bin'
+    assert files[touch_firmware] == (a.tree/'recovery/root'/touch_firmware).read_bytes()
     assert files['init.recovery.usb.rc'] == (a.tree/'recovery/root/init.recovery.usb.rc').read_bytes()
     core = files.get('system/etc/init/hw/init.rc', files.get('init.rc', b''))
     assert b'# PBAM00 Android 12 USB ownership' not in core
@@ -90,6 +93,7 @@ def main():
         'ntfs_tools_and_libraries_present':True,
         'mtp_role_and_rebind_guard_packaged':True,
         'adb_sideload_fastboot_guards_and_role_monitor_packaged':True,
+        'touch_startup_and_firmware_match_source':True,
         'cache_mapping_absent':True,'device_boot_tested':False}
     a.report.write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))

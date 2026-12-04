@@ -136,3 +136,13 @@ PS5169's orientation from -19 to 1. MiCode's sheng-u-oss ps5169.c confirms
 the failed query is cached in flip until disconnect. The fallback leaves an
 existing host/device role and disconnected cables alone, and never writes
 a speed or orientation override. The role monitor still handles binding.
+
+The stock Novatek no-flash driver registers input at 2.89s but queues its first
+firmware load 14 seconds later (16.99s in v11), leaving a gap after the UI opens.
+The touch service now requests the driver's existing xm_htc_sw_reset firmware
+reload once, after the panel backlight is on and before starting the report
+daemon. A RAM marker prevents repeats when that daemon restarts. The native
+awake-panel request completed in 99.6ms with fw_ver=19; requesting it while
+the panel is asleep fails, so the brightness guard is required. The original
+driver boot work remains available. Verify early-boot timing on the device;
+host checks cannot establish when a real touch becomes responsive.
