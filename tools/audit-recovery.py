@@ -55,6 +55,7 @@ def main():
     assert set(logical_lines) == logical_names
     assert all('backup=1' in line.split()[-1].split(',') for line in logical_lines.values())
     assert 'wait,slotselect,flashimg=0,wipeingui=0,canbewiped=0,backup=0' in fstab
+    assert not any(' /cache ' in line for line in fstab.splitlines())
     binaries=[v for k,v in files.items() if k.endswith('/recovery') and v.startswith(b'\x7fELF')]
     assert binaries, 'Recovery ELF missing'
     binary=binaries[0]
@@ -70,7 +71,7 @@ def main():
         'ramdisk_compression':'zstd','ramdisk_entries':len(files),'fstab_matches_source':True,
         'partition_protection_compiled':True,'logical_backup_partitions':sorted(logical_names),
         'other_device_payload_absent':True,
-        'device_boot_tested':False}
+        'cache_mapping_absent':True,'device_boot_tested':False}
     a.report.write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))
 

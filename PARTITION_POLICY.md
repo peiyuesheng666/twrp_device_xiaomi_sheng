@@ -1,11 +1,13 @@
 # sheng partition menus
 
 TWRP and OrangeFox hide Super from wipe and partition-management lists.
-Super remains available for image flashing and backup. The seven raw image
-partitions (boot, init_boot, vendor_boot, recovery, dtbo, vbmeta, vbmeta_system)
-remain in image flashing and backup selectors but are hidden from advanced
-wipe and other wipe-like lists. Existing Data, Cache, Dalvik and internal-storage
-choices remain available. Raw image selectors use exact partition identifiers.
+Super remains available for image flashing and backup. Cache is not a real
+cache partition on sheng: the old rescue-to-cache mapping is removed entirely.
+The seven raw image partitions (boot, init_boot, vendor_boot, recovery, dtbo,
+vbmeta, and vbmeta_system) remain in image flashing and backup selectors but are
+hidden from advanced wipe and other wipe-like lists. Existing Data,
+Dalvik and internal-storage choices remain available. Raw image selectors use
+exact partition identifiers.
 
 Recovery requests mtp,adb at boot so ADB does not start in an ADB-only mode
 and then get torn down as MTP initializes. MTP startup waits for the gadget to
@@ -19,7 +21,7 @@ own operations; arbitrary shell commands or third-party installers are outside
 this menu policy.
 
 The mount menu retains the logical filesystems from the official 303 fstab,
-metadata, Data, Cache and persist, and adds read-only firmware from the active
+metadata, Data and persist, and adds read-only firmware from the active
 slot's modem partition. Raw image partitions cannot be mounted as filesystems.
 
 The backup picker explicitly enables the eight mountable logical filesystems:

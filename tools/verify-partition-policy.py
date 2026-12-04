@@ -51,6 +51,7 @@ def verify(source, tree):
     flash = partition[partition.index('bool TWPartition::Flash_Image('):]
     flash_guard = flash[:flash.index('\n\tstring Restore_File_System')] + '\n (void)part_settings; return true;\n}'
     fstab = (tree/'recovery.fstab').read_text()
+    assert not any(' /cache ' in line for line in fstab.splitlines())
     assert '/persist ext4 ro,' in fstab
     persist = next(line for line in fstab.splitlines() if ' /persist ' in line)
     assert all(flag in persist for flag in ['canbewiped=0','wipeingui=0','flashimg=0'])
@@ -141,7 +142,10 @@ int main() {
   if (i==7) p.Backup_Display_Name=build_super_label();
   Partitions.push_back(&p);
  }
- TWPartition persist, firmware;
+ TWPartition persist, firmware, cache;
+ cache.Mount_Point=cache.Backup_Path="/cache";
+ cache.Wipe_Available_in_GUI=true;
+ Partitions.push_back(&cache);
  vector<TWPartition> logicals(8);
  const char* logical_paths[]={"/system","/system_ext","/product","/mi_ext","/odm","/vendor","/system_dlkm","/vendor_dlkm"};
  for (int i=0;i<8;++i) {
@@ -161,7 +165,7 @@ int main() {
   map<string,bool> found;
   for (auto& p:list) found[p.Mount_Point]=true;
   for (int i=0;i<7;++i) assert(!found.count(paths[i]));
-  assert(!found.count("/super"));
+  assert(!found.count("/super")); assert(!found.count("/cache"));
   assert(!found.count("/persist")); assert(!found.count("/firmware"));
  }
  vector<PartitionList> imageTargets; get_list("flashimg",&imageTargets);

@@ -139,6 +139,7 @@ def main():
         'if ((*iter)->Wipe_Available_in_GUI && !(*iter)->Is_SubPartition\n'
         '#ifdef SHENG_PARTITION_POLICY\n'
         '                && (*iter)->Is_Present && (*iter)->Mount_Point != "/persist"\n'
+        '                && (*iter)->Mount_Point != "/cache"\n'
         '                && (*iter)->Mount_Point != "/super"\n'
         '                && (*iter)->Mount_Point != "/boot"\n'
         '                && (*iter)->Mount_Point != "/init_boot"\n'
@@ -158,6 +159,7 @@ def main():
         if not matches:
             raise RuntimeError('Unsupported wipe-menu predicate in partitionmanager.cpp')
         additions = [
+            '                && (*iter)->Mount_Point != "/cache"\n',
             '                && (*iter)->Mount_Point != "/super"\n',
             '                && (*iter)->Mount_Point != "/boot"\n',
             '                && (*iter)->Mount_Point != "/init_boot"\n',
