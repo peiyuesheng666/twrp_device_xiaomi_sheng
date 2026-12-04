@@ -2,6 +2,24 @@
 # SPDX-License-Identifier: Apache-2.0
 # FunctionFS can become ready again while the Type-C port is disconnected or
 # serving an OTG device. Never start the gadget controller in either state.
+# Wait for ADSP before the boot-time role fallback. An earlier peripheral
+# request makes PS5169 cache a failed CC orientation query until disconnect.
+if [ "${1:-}" = --start-connected-device ]; then
+    [ "$(getprop sys.sheng303.hardware.ready)" = 1 ] || exit 0
+    role=/sys/class/usb_role/a600000.ssusb-role-switch/role
+    [ "$(cat "$role" 2>/dev/null)" = none ] || exit 0
+    [ "$(cat /sys/class/power_supply/usb/online 2>/dev/null)" = 1 ] || exit 0
+    case "$(cat /sys/class/typec/port0/data_role 2>/dev/null)" in
+        *'[device]'*) ;;
+        *) exit 0 ;;
+    esac
+    platform=$(getprop ro.boot.usb.dwc3_msm)
+    [ -n "$platform" ] || platform=a600000.ssusb
+    [ "$(cat "$role" 2>/dev/null)" = none ] || exit 0
+    printf '%s' peripheral > "/sys/bus/platform/devices/$platform/mode"
+    exit $?
+fi
+
 gadget=/config/usb_gadget/g1
 role=/sys/class/usb_role/a600000.ssusb-role-switch/role
 controller=$(getprop sys.usb.controller)

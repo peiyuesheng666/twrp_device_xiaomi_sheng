@@ -125,3 +125,14 @@ lock-file inode and uses flock. Explicit `9>&9` passes fd 9 through recovery
 mksh to the flock process; without that redirection this shell closes the fd
 on exec. Native contention and lock-release checks are required in addition
 to the host-file tests.
+
+The boot-time peripheral fallback waits for sys.sheng303.hardware.ready and
+only acts on a connected Type-C device cable while the kernel role is none.
+The v11 trace showed the old property action requesting device mode at 5.07s,
+PS5169 caching a failed orientation query (-19) at 5.21s, and ADSP readiness
+at 7.79s. Without moving the cable, a native software disconnect/reconnect
+after readiness changed current_speed from high-speed to super-speed and
+PS5169's orientation from -19 to 1. MiCode's sheng-u-oss ps5169.c confirms
+the failed query is cached in flip until disconnect. The fallback leaves an
+existing host/device role and disconnected cables alone, and never writes
+a speed or orientation override. The role monitor still handles binding.

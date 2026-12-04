@@ -27,7 +27,10 @@ on fs
 
 on property:ro.boot.usbcontroller=*
     setprop sys.usb.controller ${ro.boot.usbcontroller}
-    write /sys/bus/platform/devices/${ro.boot.usb.dwc3_msm:-a600000.ssusb}/mode peripheral
+
+on property:sys.sheng303.hardware.ready=1
+    # ADSP must provide CC orientation before PS5169 starts its USB lanes.
+    exec_background u:r:recovery:s0 root root -- /system/bin/sh /system/bin/sheng303-usb-mtp --start-connected-device
 
 on property:sys.usb.config=none && property:sys.usb.configfs=1
     # Core init unbinds UDC, stops adbd, and removes f1; remove our second function.

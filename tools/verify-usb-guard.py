@@ -21,6 +21,56 @@ def load(path, name):
     return module
 
 
+def verify_startup(tree, action_list):
+    startup = [a for a in action_list if any('--start-connected-device' in c for c in a['commands'])]
+    assert len(startup) == 1 and startup[0]['condition'] == 'property:sys.sheng303.hardware.ready=1'
+    assert not any(c[0] == 'write' and c[1].endswith('/mode')
+                   for a in action_list for c in a['commands']), 'Unconditional role override remains'
+    results = []
+    for case in ['connected', 'custom_platform', 'not_ready', 'host', 'device',
+                 'unplugged', 'typec_host', 'missing_typec', 'role_changed']:
+        with tempfile.TemporaryDirectory(prefix='sheng-startup-') as folder:
+            root = Path(folder)
+            role = root / 'sys/class/usb_role/a600000.ssusb-role-switch/role'
+            role.parent.mkdir(parents=True)
+            initial_role = case if case in ['host', 'device'] else 'none'
+            role.write_text(initial_role)
+            online = root / 'sys/class/power_supply/usb/online'
+            online.parent.mkdir(parents=True)
+            online.write_text('0' if case == 'unplugged' else '1')
+            data_role = root / 'sys/class/typec/port0/data_role'
+            data_role.parent.mkdir(parents=True)
+            if case != 'missing_typec':
+                data_role.write_text('[host] device' if case == 'typec_host' else 'host [device]')
+            platform = 'custom.ssusb' if case == 'custom_platform' else 'a600000.ssusb'
+            mode = root / ('sys/bus/platform/devices/' + platform + '/mode')
+            mode.parent.mkdir(parents=True)
+            mode.write_text('untouched')
+            mockbin = root / 'bin'
+            mockbin.mkdir()
+            getter = mockbin / 'getprop'
+            getter.write_text('#!/bin/sh\ncase "$1" in\n'
+                              'sys.sheng303.hardware.ready) printf "%s" "$MOCK_READY" ;;\n'
+                              'ro.boot.usb.dwc3_msm)\n'
+                              '  if [ "$MOCK_CASE" = role_changed ]; then printf host > "$MOCK_ROLE"; fi\n'
+                              '  printf "%s" "$MOCK_PLATFORM" ;;\n'
+                              'esac\n')
+            getter.chmod(0o755)
+            binder = root / 'binder.sh'
+            binder.write_text((tree / 'scripts/sheng303-usb-mtp.sh').read_text()
+                              .replace('/sys/', str(root) + '/sys/'))
+            env = dict(os.environ, PATH=str(mockbin) + ':' + os.environ['PATH'],
+                       MOCK_READY='0' if case == 'not_ready' else '1',
+                       MOCK_PLATFORM=platform if case == 'custom_platform' else '',
+                       MOCK_CASE=case, MOCK_ROLE=str(role))
+            result = subprocess.run(['bash', str(binder), '--start-connected-device'],
+                                    env=env, capture_output=True, text=True)
+            assert result.returncode == 0, (case, result.stderr)
+            assert mode.read_text() == ('peripheral' if case in ['connected', 'custom_platform'] else 'untouched'), case
+            results.append(case)
+    return results
+
+
 def verify(tree, source):
     boot = load(tree / 'tools/verify_usb_boot_order.py', 'usb_boot')
     patcher = load(tree / 'tools/apply-usb-guard.py', 'usb_patch')
@@ -30,6 +80,7 @@ def verify(tree, source):
             assert int(line.split()[1]) >= 5, 'Android 12 init requires restart_period >= 5'
     assert patcher.patch(core.read_text()) == core.read_text(), 'Guard patch missing or not idempotent'
     action_list = boot.actions(core) + boot.actions(tree / 'recovery/root/init.recovery.usb.rc')
+    startup_results = verify_startup(tree, action_list)
     for mode in ['adb', 'sideload', 'fastboot', 'mtp,adb']:
         candidates = [a for a in action_list
                       if f'property:sys.usb.config={mode}' in a['condition'].split(' && ')
@@ -158,7 +209,8 @@ def verify(tree, source):
         finally:
             process.terminate()
             process.communicate(timeout=5)
-    return {'guard_cases_passed': results, 'role_transition_loop_passed': True,
+    return {'guard_cases_passed': results, 'startup_cases_passed': startup_results,
+            'role_transition_loop_passed': True,
             'core_binding_actions_replaced': True, 'physical_usb_tested': False}
 
 
