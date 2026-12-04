@@ -24,8 +24,11 @@ ready() {
 
 ready || exit 0
 lock=/tmp/sheng303-usb-mtp.lock
-mkdir "$lock" 2>/dev/null || exit 0
-trap 'rmdir "$lock"' EXIT
+# Recovery's toybox mkdir reports success for an existing directory. Use a
+# kernel lock, and explicitly pass fd 9 through mksh's close-on-exec handling.
+# Keep the inode in place so overlapping invocations always lock the same file.
+exec 9>"$lock" || exit 1
+flock -n 9 9>&9 || exit 0
 ready || exit 0
 
 first_link=$gadget/configs/b.1/f1

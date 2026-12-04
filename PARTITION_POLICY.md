@@ -117,3 +117,11 @@ Other devices retain the original paths and callback behavior. Run
 `python3 tools/verify-fox-otg.py --source <orangefox-source-root>` to compile
 and exercise the actual callback with simulated insert/remove/reinsert events.
 This does not make a disk enumerate when the USB host sees only a hub.
+
+Physical v10 boot exposed a recovery-toolbox difference: toybox mkdir returns
+success even when the requested lock directory already exists, so directory
+locking did not serialize the two init actions. The binder now keeps a stable
+lock-file inode and uses flock. Explicit `9>&9` passes fd 9 through recovery
+mksh to the flock process; without that redirection this shell closes the fd
+on exec. Native contention and lock-release checks are required in addition
+to the host-file tests.

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the actual USB binder against temporary sysfs/configfs files."""
 import argparse
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -31,8 +32,11 @@ def verify(tree):
             role.parent.mkdir(parents=True)
             role.write_text('host' if case == 'host' else 'none' if case == 'disconnected' else 'device')
             (root / 'tmp').mkdir()
+            lock = root / 'tmp/sheng303-usb-mtp.lock'
+            held_lock = None
             if case == 'concurrent_helper':
-                (root / 'tmp/sheng303-usb-mtp.lock').mkdir()
+                held_lock = lock.open('w')
+                fcntl.flock(held_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             props = root / 'props'
             props.mkdir()
             values = {'sys.usb.controller': 'a600000.dwc3',
@@ -82,7 +86,11 @@ def verify(tree):
                 assert (props / 'sys.usb.state').read_text() == ('mtp,adb' if case in ['already_bound', 'already_bound_relative_links'] else 'before'), case
             if case in ['already_bound', 'already_bound_relative_links', 'host', 'disconnected', 'unsupported_mode', 'ffs_not_ready', 'foreign_binding', 'concurrent_helper']:
                 assert (gadget / 'idVendor').read_text() == 'untouched', case
-            assert (root / 'tmp/sheng303-usb-mtp.lock').exists() == (case == 'concurrent_helper')
+            if held_lock:
+                held_lock.close()
+            # The lock inode remains, but the kernel releases its lock on exit.
+            with lock.open('a') as released:
+                fcntl.flock(released, fcntl.LOCK_EX | fcntl.LOCK_NB)
             results.append(case)
     return {'actual_binder_cases_passed': results, 'physical_usb3_negotiation_tested': False}
 

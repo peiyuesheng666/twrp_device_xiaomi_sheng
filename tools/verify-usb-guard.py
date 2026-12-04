@@ -4,6 +4,7 @@
 Temporary files emulate configfs/sysfs; this does not test a controller or PHY.
 """
 import argparse
+import fcntl
 import importlib.util
 import json
 import os
@@ -61,8 +62,10 @@ def verify(tree, source):
                 role.write_text(case if case in ['host', 'none'] else 'device')
                 (root / 'tmp').mkdir()
                 lock = root / 'tmp/sheng303-usb-mtp.lock'
+                held_lock = None
                 if case == 'concurrent':
-                    lock.mkdir()
+                    held_lock = lock.open('w')
+                    fcntl.flock(held_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 props = root / 'props'
                 props.mkdir()
                 values = {'sys.usb.controller': 'a600000.dwc3', 'sys.usb.config': mode,
@@ -124,7 +127,10 @@ def verify(tree, source):
                         assert not (config / 'f2').exists()
                 if case in ['bound', 'host', 'none', 'ffs_not_ready', 'configfs_disabled', 'foreign_binding', 'concurrent']:
                     assert (gadget / 'idVendor').read_text() == 'untouched', (mode, case)
-                assert lock.exists() == (case == 'concurrent')
+                if held_lock:
+                    held_lock.close()
+                with lock.open('a') as released:
+                    fcntl.flock(released, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 results.append(mode + ':' + case)
     # Execute the real role loop through none -> host -> device. A late role
     # change must notify init even when all FFS-ready properties were set earlier.
