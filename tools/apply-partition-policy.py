@@ -115,13 +115,16 @@ def main():
         'LOCAL_CFLAGS += -DSHENG_PARTITION_POLICY\nendif')
     manager = recovery/'partitionmanager.cpp'
     text = updates[manager]
+    # Migrate the previous menu policy without duplicating its block.
+    text = text.replace('// Same explicit targets in flash, partition management and wipe.', '// Super remains an image target, hidden from wipe tools.')
+    text = text.replace('superPartition->Wipe_Available_in_GUI = true;', 'superPartition->Wipe_Available_in_GUI = false;')
     text = insert(text, '\tsuperPartition->Can_Flash_Img = true;',
         '\tsuperPartition->Can_Flash_Img = true;\n'
         '#ifdef SHENG_PARTITION_POLICY\n'
-        '\t// Same explicit targets in flash, partition management and wipe.\n'
+        '\t// Super remains an image target, hidden from wipe tools.\n'
         '\tsuperPartition->Fstab_File_System = "emmc";\n'
         '\tsuperPartition->Can_Be_Wiped = true;\n'
-        '\tsuperPartition->Wipe_Available_in_GUI = true;\n'
+        '\tsuperPartition->Wipe_Available_in_GUI = false;\n'
         '\tsuperPartition->Wipe_During_Factory_Reset = false;\n'
         '#endif')
     text = insert(text, 'int max_display_size = 3; // total of 4 items since we start at 0',
@@ -136,6 +139,7 @@ def main():
         'if ((*iter)->Wipe_Available_in_GUI && !(*iter)->Is_SubPartition\n'
         '#ifdef SHENG_PARTITION_POLICY\n'
         '                && (*iter)->Is_Present && (*iter)->Mount_Point != "/persist"\n'
+        '                && (*iter)->Mount_Point != "/super"\n'
         '#endif\n                )')
     if wipe_start in text:
         text = text.replace(wipe_start, wipe_policy)
@@ -147,6 +151,7 @@ def main():
         if not matches:
             raise RuntimeError('Unsupported wipe-menu predicate in partitionmanager.cpp')
         additions = [
+            '                && (*iter)->Mount_Point != "/super"\n',
         ]
         for match in reversed(matches):
             conditions = match.group(2)

@@ -161,7 +161,7 @@ int main() {
   map<string,bool> found;
   for (auto& p:list) found[p.Mount_Point]=true;
   for (int i=0;i<7;++i) assert(found.count(paths[i]));
-  assert(found.count("/super"));
+  assert(!found.count("/super"));
   assert(!found.count("/persist")); assert(!found.count("/firmware"));
  }
  vector<PartitionList> imageTargets; get_list("flashimg",&imageTargets);

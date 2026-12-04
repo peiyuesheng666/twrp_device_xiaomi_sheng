@@ -1,11 +1,10 @@
 # sheng partition menus
 
-TWRP and OrangeFox expose the same raw image targets in image flashing and
-manual wipe/partition management: `boot`, `init_boot`, `vendor_boot`, `recovery`,
-`dtbo`, `vbmeta`, `vbmeta_system`, and `super`. OrangeFox uses its native
-`part_option` list; TWRP uses the native advanced-wipe partition tools.
+TWRP and OrangeFox hide Super from wipe and partition-management lists.
+Super remains available for image flashing and backup. The seven raw image
+targets remain available in manual wipe, image flashing and backup selectors.
 Existing Data, Cache, Dalvik and internal-storage choices remain available.
-Raw targets use their exact partition identifiers in all these lists.
+Raw image selectors use exact partition identifiers.
 
 Recovery requests mtp,adb at boot so ADB does not start in an ADB-only mode
 and then get torn down as MTP initializes. MTP startup waits for the gadget to
