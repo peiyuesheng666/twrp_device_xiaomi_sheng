@@ -180,7 +180,7 @@ int main() {
  assert(!imageFound.count("/persist") && !imageFound.count("/firmware"));
  vector<PartitionList> mounts; get_list("mount",&mounts);
  assert(mounts.size()==10);
- // Discovery parents are not usable volumes; a bare USB filesystem still is.
+ // Upstream retains removable placeholders even before a disk is present.
  TWPartition missing, parent, usb1, usb2, bare;
  missing.Mount_Point=missing.Storage_Path="/usb-missing";
  missing.Display_Name=missing.Storage_Name="Storage";
@@ -202,7 +202,8 @@ int main() {
   vector<PartitionList> list; get_list(name,&list);
   map<string,string> found;
   for (auto& p:list) found[p.Mount_Point]=p.Display_Name;
-  assert(!found.count("/usb-missing")); assert(!found.count("/usb-parent"));
+  assert(found.count("/usb-missing"));
+  assert(found.count("/usb-parent") == (string(name)=="storage"));
   assert(found.at("/usb-otg-1").rfind("Storage 1",0)==0);
   assert(found.at("/usb-otg-2").rfind("Storage 2",0)==0);
   assert(found.at("/usb-otg").rfind("Storage",0)==0);
@@ -248,7 +249,7 @@ int main() {
         subprocess.run([str(path/'test')],check=True)
     return {'frontend':source.name,'actual_menu_branches_compiled':names,
         'usb_mode_transitions_wait_for_gadget_state':True,
-        'storage_and_mount_hide_unusable_placeholders':True,
+        'storage_and_mount_keep_upstream_usb_placeholders':True,
         'multiple_usb_partitions_and_bare_disks_visible':True,
         'actual_wipe_guard_compiled':True,'menu_consistency':True,
         'eight_logical_and_seven_raw_partitions_backupable':True,

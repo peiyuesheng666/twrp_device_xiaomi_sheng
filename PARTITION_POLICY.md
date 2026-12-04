@@ -69,9 +69,11 @@ and hotplug discovery. Disk letters are assigned dynamically; internal UFS
 devices cannot match this USB-only prefix. Upstream discovers each partition
 on the matched disk and falls back to the whole disk for unpartitioned media.
 
-Storage and mount menus omit absent or unmountable USB discovery placeholders.
-Filtering is limited to menu construction so storage initialization can still run.
+Storage and mount menus retain the upstream predicates (Is_Storage and
+Can_Be_Mounted). Removable USB placeholders stay available in the mount list
+and install-page storage picker before a disk is present; availability does not
+add another filter to those menus.
 
 Dynamic USB volumes retain the upstream autostorage translation (Storage / 存储)
 and numeric suffixes. No display or storagename override is set in recovery.fstab;
-the standard fixed /usb-otg translation remains USB OTG / 外置 U 盘.
+fixed USB mount-point translations are left to each frontend.
