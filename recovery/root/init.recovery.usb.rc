@@ -43,6 +43,7 @@ on property:sys.usb.ffs.ready=1 && property:sys.usb.ffs.mtp.ready=1 && property:
     exec_background u:r:recovery:s0 root root -- /system/bin/sh /system/bin/sheng303-usb-mtp
 
 on boot
+    write /sys/module/usbcore/parameters/autosuspend -1
     start sheng303-usb-role
     start sheng303-usb-enumeration
 

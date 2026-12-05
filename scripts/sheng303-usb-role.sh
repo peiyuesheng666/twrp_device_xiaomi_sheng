@@ -15,5 +15,21 @@ while true; do
             fi
             ;;
     esac
+    # OrangeFox quick locations look for /usb_otg. Multi-partition media
+    # has numbered mount points, so link to the largest mounted volume.
+    if [ "$current" = host ]; then
+        best=0
+        target=
+        while read -r dev path rest; do
+            case "$path" in /usb-otg|/usb-otg-[0-9]*) ;; *) continue ;; esac
+            size=$(stat -f -c %b "$path" 2>/dev/null) || continue
+            if [ "$size" -gt "$best" ]; then best=$size; target=$path; fi
+        done < /proc/mounts
+        if [ -n "$target" ]; then
+            if [ ! -e /usb_otg ] || [ -L /usb_otg ]; then
+                [ "$(readlink /usb_otg)" = "$target" ] || ln -snf "$target" /usb_otg
+            fi
+        elif [ -L /usb_otg ]; then unlink /usb_otg; fi
+    elif [ -L /usb_otg ]; then unlink /usb_otg; fi
     sleep 0.2
 done
