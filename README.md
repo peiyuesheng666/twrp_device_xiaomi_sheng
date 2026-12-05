@@ -7,7 +7,8 @@
 - ADB 侧载 / ADB Sideload
 - 电池与充电状态 / Battery and Charger status
 - 屏幕显示 / Display
+- USB OTG 
 - Fastbootd
-- 存储解密 / Storage decryption
+- Data解密 / Data decryption
 - 触摸屏 / Touchscreen
 - 镜像刷写 / Image flashing
