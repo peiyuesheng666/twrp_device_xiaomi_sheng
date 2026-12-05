@@ -76,10 +76,7 @@ and hotplug discovery. Disk letters are assigned dynamically; internal UFS
 devices cannot match this USB-only prefix. Upstream discovers each partition
 on the matched disk and falls back to the whole disk for unpartitioned media.
 
-Storage and mount menus retain the upstream predicates (Is_Storage and
-Can_Be_Mounted). Removable USB placeholders stay available in the mount list
-and install-page storage picker before a disk is present; availability does not
-add another filter to those menus.
+On sheng, the TWRP storage picker omits the /usb-otg parent while it has no present backing device. Discovered volumes and whole-disk filesystems remain selectable. The mount menu retains the hotplug parent.
 
 The sheng /usb-otg sysfs placeholder uses the default TWRP usbotg translation
 (USB OTG) in both frontends, instead of being overwritten by the generic

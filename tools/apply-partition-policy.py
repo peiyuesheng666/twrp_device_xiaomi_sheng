@@ -253,6 +253,16 @@ def main():
         'if ((*iter)->Can_Be_Mounted)', menu)
     if storage_count != 1 or mount_count != 1:
         raise RuntimeError('Expected one storage and one mount menu predicate')
+    if not (recovery/'orangefox.mk').is_file():
+        anchor = 'if ((*iter)->Is_Storage) {'
+        guard = ('\n#ifdef SHENG_PARTITION_POLICY\n'
+                 '\t\t\t\tif ((*iter)->Mount_Point == "/usb-otg" &&\n'
+                 '\t\t\t\t    (!(*iter)->Is_Present || (*iter)->Actual_Block_Device.empty())) continue;\n'
+                 '#endif')
+        if guard not in menu:
+            if menu.count(anchor) != 1:
+                raise RuntimeError('Expected one storage picker')
+            menu = menu.replace(anchor, anchor + guard)
     text = text[:menu_start] + menu + text[menu_end:]
     auto_label = 'Translate_Partition((*sysfs)->Mount_Point.c_str(), "autostorage", "Storage", "autostorage", "Storage");'
     usb_label = 'Translate_Partition((*sysfs)->Mount_Point.c_str(), "usbotg", "USB OTG", "usbotg", "USB OTG");'
