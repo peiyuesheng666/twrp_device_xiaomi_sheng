@@ -253,16 +253,15 @@ def main():
         'if ((*iter)->Can_Be_Mounted)', menu)
     if storage_count != 1 or mount_count != 1:
         raise RuntimeError('Expected one storage and one mount menu predicate')
-    if not (recovery/'orangefox.mk').is_file():
-        anchor = 'if ((*iter)->Is_Storage) {'
-        guard = ('\n#ifdef SHENG_PARTITION_POLICY\n'
-                 '\t\t\t\tif ((*iter)->Mount_Point == "/usb-otg" &&\n'
-                 '\t\t\t\t    (!(*iter)->Is_Present || (*iter)->Actual_Block_Device.empty())) continue;\n'
-                 '#endif')
-        if guard not in menu:
-            if menu.count(anchor) != 1:
-                raise RuntimeError('Expected one storage picker')
-            menu = menu.replace(anchor, anchor + guard)
+    anchor = re.search(r'if \(\(\*iter\)->Is_Storage\)\s*\{', menu).group()
+    guard = ('\n#ifdef SHENG_PARTITION_POLICY\n'
+             '\t\t\t\tif ((*iter)->Mount_Point == "/usb-otg" &&\n'
+             '\t\t\t\t    (!(*iter)->Is_Present || (*iter)->Actual_Block_Device.empty())) continue;\n'
+             '#endif')
+    if guard not in menu:
+        if menu.count(anchor) != 1:
+            raise RuntimeError('Expected one storage picker')
+        menu = menu.replace(anchor, anchor + guard)
     text = text[:menu_start] + menu + text[menu_end:]
     auto_label = 'Translate_Partition((*sysfs)->Mount_Point.c_str(), "autostorage", "Storage", "autostorage", "Storage");'
     usb_label = 'Translate_Partition((*sysfs)->Mount_Point.c_str(), "usbotg", "USB OTG", "usbotg", "USB OTG");'
@@ -279,6 +278,22 @@ def main():
             '\t\t\t\t' + usb_label + '\n'
             '\t\t\telse\n'
             '#endif\n\t\t\t\t' + auto_label)
+    text = text.replace(usb_label, usb_label.replace('USB OTG', 'External storage'))
+    # Refresh labels of already connected volumes on a language change as well.
+    loop = 'for (sysfs = Partitions.begin(); sysfs != Partitions.end(); sysfs++) {'
+    refresh = '''
+#ifdef SHENG_PARTITION_POLICY
+        if ((*sysfs)->SubPartition_Of == "/usb-otg" && (*sysfs)->Mount_Point.find("/usb-otg-") == 0) {
+            const string name = gui_lookup("usbotg", "External storage") + " " + (*sysfs)->Mount_Point.substr(9);
+            (*sysfs)->Display_Name = name;
+            (*sysfs)->Storage_Name = name;
+            continue;
+        }
+#endif'''
+    if refresh not in text:
+        if text.count(loop) != 1:
+            raise RuntimeError('Expected one storage translation loop')
+        text = text.replace(loop, loop + refresh)
     updates[manager] = text
     partition = recovery/'partition.cpp'
     text = partition.read_text()

@@ -23,7 +23,7 @@
 		<string name="sdcard">SDCard</string>
 		<string name="internal">内置存储</string>
 		<string name="microsd">SD 卡</string>
-		<string name="usbotg">外置 U 盘</string>
+		<string name="usbotg">外置存储</string>
 		<string name="android_secure">Android Secure</string>
 		<string name="dalvik">Dalvik / ART Cache</string>
 		<!-- This is a rarely used partition on a Micro SD card for a very old app2sd system -->

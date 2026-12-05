@@ -76,10 +76,10 @@ and hotplug discovery. Disk letters are assigned dynamically; internal UFS
 devices cannot match this USB-only prefix. Upstream discovers each partition
 on the matched disk and falls back to the whole disk for unpartitioned media.
 
-On sheng, the TWRP storage picker omits the /usb-otg parent while it has no present backing device. Discovered volumes and whole-disk filesystems remain selectable. The mount menu retains the hotplug parent.
+On sheng, the TWRP and OrangeFox storage pickers omit the /usb-otg parent while it has no present backing device. Discovered volumes and whole-disk filesystems remain selectable. The mount menu retains the hotplug parent.
 
 The sheng /usb-otg sysfs placeholder uses the default TWRP usbotg translation
-(USB OTG) in both frontends, instead of being overwritten by the generic
+(External storage / 外置存储) in both frontends, instead of being overwritten by the generic
 autostorage label (Storage / 存储). Both mount and install pickers consume the
 same partition names. Discovered volumes retain their numeric suffixes, and
 unrelated sysfs storage keeps the upstream autostorage translation.

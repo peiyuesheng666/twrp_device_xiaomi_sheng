@@ -17,13 +17,14 @@ def verify(source):
 #include <string>
 #include <vector>
 using namespace std;
-struct TWPartition { string Mount_Point, Sysfs_Entry, Display_Name, Storage_Name; };
+struct TWPartition { string Mount_Point, Sysfs_Entry, Display_Name, Storage_Name; string SubPartition_Of=""; };
 vector<TWPartition*> Partitions;
 void Translate_Partition(const char* path, const char* key, const char*, const char* storage_key, const char*) {
  for (auto* p: Partitions) if (p->Mount_Point==path) {
   p->Display_Name=key; p->Storage_Name=storage_key;
  }
 }
+string gui_lookup(const char* key, const char*) { return key; }
 void translate() {
 ''' + loop + r'''
 }
@@ -31,11 +32,12 @@ int main() {
  TWPartition usb{"/usb-otg", "/devices/platform/soc/a600000.ssusb*", "Storage", "Storage"};
  TWPartition other{"/other", "/devices/other*", "Other", "Other"};
  TWPartition child{"/usb-otg-1", "", "USB OTG 1", "USB OTG 1"};
+ child.SubPartition_Of="/usb-otg";
  Partitions={&usb, &other, &child};
  translate();
  assert(usb.Display_Name=="usbotg" && usb.Storage_Name=="usbotg");
  assert(other.Display_Name=="autostorage" && other.Storage_Name=="autostorage");
- assert(child.Display_Name=="USB OTG 1" && child.Storage_Name=="USB OTG 1");
+ assert(child.Display_Name=="usbotg 1" && child.Storage_Name=="usbotg 1");
 }
 '''
     with tempfile.TemporaryDirectory(prefix='sheng-usb-label-') as folder:

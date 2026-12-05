@@ -208,7 +208,7 @@ int main() {
  vector<PartitionList> detached; get_list("storage",&detached);
  bool listed=false;
  for (auto& item:detached) if (item.Mount_Point=="/usb-otg") listed=true;
- assert(listed == EXPECT_USB_PLACEHOLDER);
+ assert(!listed);
  for (int i=0; i<5; ++i) Partitions.pop_back();
  vector<PartitionList> backups; get_list("backup",&backups);
  map<string,string> backed;
@@ -240,7 +240,6 @@ int main() {
 }
 '''
     super_names_init='Super_Partition_List = {'+', '.join(json.dumps(x) for x in super_parts)+'};'
-    cpp=cpp.replace('EXPECT_USB_PLACEHOLDER', 'true' if (recovery/'orangefox.mk').is_file() else 'false')
     cpp=cpp.replace('SUPER_NAMES_INIT', super_names_init)
     cpp=cpp.replace('SUPER_EXPECTED', json.dumps(expected_super_label))
     with tempfile.TemporaryDirectory(prefix='sheng-policy-') as folder:

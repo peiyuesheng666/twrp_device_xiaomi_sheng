@@ -13,6 +13,18 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 
+def external_storage_labels(text, locale, fox):
+    labels = {'en': 'External storage', 'zh_CN': '\u5916\u7f6e\u5b58\u50a8'}
+    if locale not in labels:
+        return text
+    for key in (('usbotg', 'usb_storage') if fox else ('usbotg',)):
+        pattern = r'(<string name="' + key + r'">)[^<]*(</string>)'
+        text, count = re.subn(pattern, lambda m: m[1] + labels[locale] + m[2], text)
+        if not count:
+            text = text.replace('</resources>', f'    <string name="{key}">{labels[locale]}</string>\n\t</resources>')
+    return text
+
+
 def language_init(output):
     # Recovery deletes customlanguages/ before loading the built-in theme.
     # Install device-local copies into the real language directory during init,
@@ -74,7 +86,7 @@ def main():
         supplements = json.loads((tree/'tools/device-tools-orangefox-translations.json').read_text())
         files = list((recovery/'gui/theme/common/languages').glob('*.xml')) + list((recovery/'gui/theme/extra-languages/languages').glob('*.xml'))
         for path in files:
-            text = path.read_text()
+            text = external_storage_labels(path.read_text(), path.stem, True)
             strings = supplements[path.stem] if 'name="auto_disable_avb2"' not in text else {}
             language = ET.fromstring(text)
             label = language.find("resources/string[@name='disable_avb2']")
@@ -186,7 +198,7 @@ def main():
     custom = output/'languages'
     custom.mkdir(exist_ok=True)
     for language in languages:
-        text = language.read_text()
+        text = external_storage_labels(language.read_text(), language.stem, False)
         # The pinned German file has a missing separator between attributes.
         # Correct only the device-local copy used by the custom-language hook.
         text = text.replace('name="install_reboot"version=', 'name="install_reboot" version=')
